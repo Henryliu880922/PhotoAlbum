@@ -32,7 +32,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import coil.compose.AsyncImage
@@ -133,6 +135,51 @@ fun SlideshowViewer(
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
+    // OLED 螢幕防烙印保護：每 45 秒微幅移動靜態資訊列與外框 (±6dp)，並在閒置 3 分鐘後自動降低資訊列亮度
+    var burnInStep by remember { mutableIntStateOf(0) }
+    var idleTickCount by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isSlideshowRunning, showOverlay) {
+        while (true) {
+            delay(45.seconds)
+            burnInStep = (burnInStep + 1) % 8
+            if (isSlideshowRunning && showOverlay) {
+                idleTickCount += 1
+            } else {
+                idleTickCount = 0
+            }
+        }
+    }
+
+    val shiftOffsets = remember {
+        listOf(
+            0f to 0f,
+            4f to 3f,
+            6f to 0f,
+            4f to -4f,
+            0f to -6f,
+            -4f to -3f,
+            -6f to 0f,
+            -4f to 4f
+        )
+    }
+    val (targetShiftX, targetShiftY) = shiftOffsets[burnInStep]
+    val pixelShiftX by animateFloatAsState(
+        targetValue = targetShiftX,
+        animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+        label = "OledPixelShiftX"
+    )
+    val pixelShiftY by animateFloatAsState(
+        targetValue = targetShiftY,
+        animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+        label = "OledPixelShiftY"
+    )
+    val overlayDimAlpha by animateFloatAsState(
+        targetValue = if (isSlideshowRunning && idleTickCount >= 4) 0.45f else 1.0f,
+        animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+        label = "OledOverlayDimAlpha"
+    )
+
     val frameBorderModifier = if (albumVisuals.slideshowFrameBorderWidth > 0.dp) {
         Modifier.border(albumVisuals.slideshowFrameBorderWidth, albumVisuals.slideshowFrameBorderColor)
     } else {
@@ -148,12 +195,16 @@ fun SlideshowViewer(
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onToggleOverlay,
+                onClick = {
+                    idleTickCount = 0
+                    onToggleOverlay()
+                },
                 onLongClick = onExitViewer
             )
             .pointerInput(photoUris.size) {
                 detectDragGestures(
                     onDragStart = {
+                        idleTickCount = 0
                         dragOffsetX = 0f
                         dragOffsetY = 0f
                     },
@@ -231,7 +282,15 @@ fun SlideshowViewer(
             exit = fadeOut(animationSpec = tween(250)),
             modifier = Modifier.fillMaxSize()
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = overlayDimAlpha
+                        translationX = pixelShiftX.dp.toPx()
+                        translationY = pixelShiftY.dp.toPx()
+                    }
+            ) {
                 Surface(
                     color = albumVisuals.overlayBadgeBg,
                     border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
