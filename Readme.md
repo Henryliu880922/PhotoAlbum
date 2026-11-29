@@ -1,5 +1,9 @@
 # PhotoAlbum 電子相簿
 
+![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
+![Tech](https://img.shields.io/badge/Built%20with-Kotlin%20%26%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
+[![GitHub Release](https://img.shields.io/github/v/release/Henryliu880922/PhotoAlbum?label=GitHub%20Latest)](https://github.com/Henryliu880922/PhotoAlbum/releases)
+
 把閒置的 Android 手機或平板，變成好看又實用的桌面數位相框。
 
 # 這款 App 可以做什麼？
@@ -44,6 +48,20 @@
 * **權限說明**：
   * **讀取相片**：用來讀取你裝置裡的照片進行輪播。
   * **網路連線**：只有你手動點「檢查更新」時才會用到，平常播放照片完全離線、不耗流量。
+
+# 常見問題 (FAQ)
+
+* **首次安裝或線上更新時，手機跳出「不明的應用程式」或安全提示？**
+  * 由於 GitHub 版為獨立發布的簽章安裝檔（`.apk`），Android 系統會依預設顯示安全提醒，允許「安裝未知應用程式」即可正常安裝與覆蓋升級。
+* **長時間當作桌面相框播放，如何降低耗電或避免螢幕烙印？**
+  * 可在「主題小舖」切換至 **純黑劇院** 主題，並在輪播時**單擊螢幕中央**隱藏時鐘與電量資訊列。
+* **如何參與 12 月的 Google Play 封閉測試？**
+  * 請先加入上方的 [PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)，開放測試後會於群組內公告下載連結（依 Google Play 規範，測試期間需於裝置保留應用程式滿 14 天）。
+
+# 問題回報與隱私權政策
+
+* **問題回報與建議**：若在特定手機或平板型號遇到畫面排版、權限或輪播異常，歡迎至 [GitHub Issues](https://github.com/Henryliu880922/PhotoAlbum/issues) 回報裝置型號與 Android 版本。
+* **隱私權政策 (Privacy Policy)**：[點此查閱完整雙語隱私權聲明](https://henryliu880922.github.io/App-policies/photoalbum/)（本應用程式完全本機離線讀取相片，不上傳任何個人照片至外部伺服器）。
 
 # GitHub 版本更新紀錄 (Changelog)
 
