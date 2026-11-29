@@ -41,8 +41,16 @@ android {
         create("github") {
             dimension = "distribution"
             applicationIdSuffix = ".github"
-            resValue("string", "app_name", "電子相簿")
+            resValue("string", "app_name", "電子相簿 (GitHub)")
             buildConfigField("boolean", "ENABLE_SELF_UPDATE", "true")
+        }
+        create("play") {
+            dimension = "distribution"
+            versionCode = 1
+            versionName = "1.0.0"
+            resValue("string", "app_name", "電子相簿")
+            buildConfigField("int", "BUILD_NUMBER", "1")
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
         }
     }
 
