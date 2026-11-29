@@ -33,7 +33,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import coil.compose.AsyncImage
+import com.henryliu.photoalbum.ui.theme.LocalAlbumVisuals
 import coil.imageLoader
 import coil.request.CachePolicy
 import coil.request.ImageRequest
@@ -108,6 +111,7 @@ fun SlideshowViewer(
     onExitViewer: () -> Unit
 ) {
     val context = LocalContext.current
+    val albumVisuals = LocalAlbumVisuals.current
     val currentUri = photoUris.getOrNull(currentIndex) ?: return
 
     LaunchedEffect(currentIndex, photoUris.size) {
@@ -129,10 +133,17 @@ fun SlideshowViewer(
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
+    val frameBorderModifier = if (albumVisuals.slideshowFrameBorderWidth > 0.dp) {
+        Modifier.border(albumVisuals.slideshowFrameBorderWidth, albumVisuals.slideshowFrameBorderColor)
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .then(frameBorderModifier)
             .clipToBounds()
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -222,7 +233,8 @@ fun SlideshowViewer(
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 Surface(
-                    color = Color.Black.copy(alpha = 0.5f),
+                    color = albumVisuals.overlayBadgeBg,
+                    border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -231,14 +243,15 @@ fun SlideshowViewer(
                 ) {
                     Text(
                         text = currentDateTime,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = albumVisuals.overlayBadgeText,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
 
                 Surface(
-                    color = Color.Black.copy(alpha = 0.5f),
+                    color = albumVisuals.overlayBadgeBg,
+                    border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -258,7 +271,8 @@ fun SlideshowViewer(
                 }
 
                 Surface(
-                    color = Color.Black.copy(alpha = 0.45f),
+                    color = albumVisuals.overlayBadgeBg,
+                    border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -280,7 +294,7 @@ fun SlideshowViewer(
                     }
                     Text(
                         text = statusText,
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = albumVisuals.overlayBadgeText,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )

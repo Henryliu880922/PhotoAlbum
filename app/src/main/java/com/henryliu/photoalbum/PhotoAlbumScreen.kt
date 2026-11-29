@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,6 +54,19 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.henryliu.photoalbum.ui.theme.ALL_ALBUM_THEMES
+import com.henryliu.photoalbum.ui.theme.LocalAlbumVisuals
 import com.henryliu.photoalbum.ui.theme.PhotoAlbumTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -163,6 +177,61 @@ private fun scanDirectMediaSnapshot(
     )
 }
 
+@Composable
+private fun ThemedTopBarButton(
+    visuals: com.henryliu.photoalbum.ui.theme.AlbumThemeVisuals,
+    onClick: () -> Unit,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(visuals.topBarBtnCornerRadius)
+    if (visuals.topBarBtnStyleId == 0) {
+        IconButton(onClick = onClick) {
+            Box(contentAlignment = Alignment.Center, content = content)
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .padding(horizontal = 3.dp)
+                .size(38.dp)
+                .clip(shape)
+                .background(visuals.topBarBtnBg)
+                .border(
+                    width = if (visuals.topBarBtnStyleId == 4) 1.5.dp else 1.2.dp,
+                    color = visuals.topBarBtnBorder,
+                    shape = shape
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            // 復古底片主題加上上下底片齒孔裝飾點
+            if (visuals.topBarBtnStyleId == 3) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val holeColor = visuals.topBarBtnBorder.copy(alpha = 0.65f)
+                    val r = 1.3.dp.toPx()
+                    listOf(0.28f, 0.5f, 0.72f).forEach { rx ->
+                        drawCircle(holeColor, r, Offset(size.width * rx, 3.2.dp.toPx()))
+                        drawCircle(holeColor, r, Offset(size.width * rx, size.height - 3.2.dp.toPx()))
+                    }
+                }
+            }
+            // 暖木主題加上內層細木框裝飾線
+            if (visuals.topBarBtnStyleId == 1) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(3.dp)
+                        .border(
+                            width = 0.6.dp,
+                            color = visuals.topBarBtnBorder.copy(alpha = 0.45f),
+                            shape = RoundedCornerShape((visuals.topBarBtnCornerRadius - 2.dp).coerceAtLeast(2.dp))
+                        )
+                )
+            }
+            content()
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("KotlinConstantConditions")
 @Composable
@@ -205,10 +274,12 @@ fun PhotoAlbumApp() {
             else -> isSystemInDarkTheme()
         }
 
-        PhotoAlbumTheme(darkTheme = useDarkTheme) {
+        PhotoAlbumTheme(themeMode = themeMode, darkTheme = useDarkTheme) {
+            val albumVisuals = LocalAlbumVisuals.current
             var photoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
             var folderList by remember { mutableStateOf<List<String>>(emptyList()) }
             var showSettings by remember { mutableStateOf(false) }
+            var showThemeStore by remember { mutableStateOf(false) }
 
             var viewerIndex by rememberSaveable { mutableStateOf<Int?>(null) }
             var isSlideshowRunning by rememberSaveable { mutableStateOf(false) }
@@ -469,10 +540,23 @@ fun PhotoAlbumApp() {
                 viewerIndex = null
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(albumVisuals.screenGradientTop, albumVisuals.screenGradientBottom)
+                        )
+                    )
+            ) {
                 Scaffold(
                     topBar = {
                         TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = albumVisuals.topBarContainer,
+                                titleContentColor = albumVisuals.topBarContent,
+                                actionIconContentColor = albumVisuals.topBarContent
+                            ),
                             title = {
                                 val titlePrefix = selectedFolder?.substringAfterLast("/")
                                     ?: stringResource(R.string.all_photos)
@@ -485,35 +569,67 @@ fun PhotoAlbumApp() {
                                 )
                             },
                             actions = {
+                                val btnIconTint = if (albumVisuals.topBarBtnStyleId == 0) {
+                                    albumVisuals.topBarContent
+                                } else {
+                                    albumVisuals.topBarBtnAccent
+                                }
                                 if (photoUris.isNotEmpty()) {
-                                    IconButton(onClick = {
-                                        val resumeIdx = savedLastIndex.coerceIn(0, photoUris.lastIndex)
-                                        updateViewerIndex(resumeIdx)
-                                        isSlideshowRunning = true
-                                        showViewerOverlay = true
-                                    }) {
+                                    ThemedTopBarButton(
+                                        visuals = albumVisuals,
+                                        onClick = {
+                                            val resumeIdx = savedLastIndex.coerceIn(0, photoUris.lastIndex)
+                                            updateViewerIndex(resumeIdx)
+                                            isSlideshowRunning = true
+                                            showViewerOverlay = true
+                                        }
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Default.PlayArrow,
-                                            contentDescription = stringResource(R.string.cd_resume_slideshow)
+                                            contentDescription = stringResource(R.string.cd_resume_slideshow),
+                                            tint = btnIconTint,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
-                                IconButton(onClick = {
-                                    if (hasPermission) {
-                                        refreshMediaLibrary(syncSystemMediaStore = true)
-                                    } else {
-                                        permissionLauncher.launch(permissions)
+                                ThemedTopBarButton(
+                                    visuals = albumVisuals,
+                                    onClick = {
+                                        if (hasPermission) {
+                                            refreshMediaLibrary(syncSystemMediaStore = true)
+                                        } else {
+                                            permissionLauncher.launch(permissions)
+                                        }
                                     }
-                                }) {
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
-                                        contentDescription = stringResource(R.string.cd_refresh)
+                                        contentDescription = stringResource(R.string.cd_refresh),
+                                        tint = btnIconTint,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                IconButton(onClick = { showSettings = true }) {
+                                ThemedTopBarButton(
+                                    visuals = albumVisuals,
+                                    onClick = { showThemeStore = true }
+                                ) {
+                                    Canvas(modifier = Modifier.size(20.dp)) {
+                                        drawCircle(color = btnIconTint.copy(alpha = 0.22f), radius = size.minDimension / 2f)
+                                        drawCircle(color = Color(0xFFFF8A65), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.35f, size.height * 0.36f))
+                                        drawCircle(color = Color(0xFF81C784), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.65f, size.height * 0.36f))
+                                        drawCircle(color = Color(0xFF64B5F6), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.35f, size.height * 0.65f))
+                                        drawCircle(color = Color(0xFFFFD54F), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.65f, size.height * 0.65f))
+                                    }
+                                }
+                                ThemedTopBarButton(
+                                    visuals = albumVisuals,
+                                    onClick = { showSettings = true }
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Settings,
-                                        contentDescription = stringResource(R.string.cd_settings)
+                                        contentDescription = stringResource(R.string.cd_settings),
+                                        tint = btnIconTint,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -807,27 +923,120 @@ fun PhotoAlbumApp() {
 
                             HorizontalDivider()
 
-                            // 區塊 4：外觀主題
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.section_theme),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    val themeOptions = listOf(
-                                        0 to stringResource(R.string.theme_system),
-                                        1 to stringResource(R.string.theme_light),
-                                        2 to stringResource(R.string.theme_dark)
+                            // 區塊 4：外觀主題（LINE 風格色票預覽卡片 + 主題小舖入口）
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.section_theme),
+                                        style = MaterialTheme.typography.titleSmall
                                     )
-                                    themeOptions.forEach { (mode, label) ->
-                                        FilterChip(
-                                            selected = themeMode == mode,
-                                            onClick = {
-                                                themeMode = mode
-                                                saveInt("theme_mode", mode)
-                                            },
-                                            label = { Text(label) }
+                                    FilledTonalButton(
+                                        onClick = {
+                                            showSettings = false
+                                            showThemeStore = true
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(34.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.theme_store_title) + " ›",
+                                            style = MaterialTheme.typography.labelMedium
                                         )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    ALL_ALBUM_THEMES.forEach { spec ->
+                                        val isSelected = themeMode == spec.id
+                                        Surface(
+                                            onClick = {
+                                                themeMode = spec.id
+                                                saveInt("theme_mode", spec.id)
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            modifier = Modifier
+                                                .width(92.dp)
+                                                .border(
+                                                    width = if (isSelected) 2.5.dp else 1.dp,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                                    shape = RoundedCornerShape(14.dp)
+                                                )
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(44.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(spec.previewBg)
+                                                        .border(1.dp, Color.Gray.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(13.dp)
+                                                            .background(spec.previewHeader)
+                                                    )
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomCenter)
+                                                            .padding(bottom = 5.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(15.dp)
+                                                                .clip(RoundedCornerShape(3.dp))
+                                                                .background(spec.previewAccent.copy(alpha = 0.8f))
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(15.dp)
+                                                                .clip(RoundedCornerShape(3.dp))
+                                                                .background(spec.previewAccent.copy(alpha = 0.45f))
+                                                        )
+                                                    }
+                                                    if (isSelected) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopEnd)
+                                                                .padding(3.dp)
+                                                                .size(16.dp)
+                                                                .clip(CircleShape)
+                                                                .background(MaterialTheme.colorScheme.primary),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Default.Check,
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                                modifier = Modifier.size(11.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                Text(
+                                                    text = stringResource(spec.nameRes),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1057,6 +1266,18 @@ fun PhotoAlbumApp() {
                             Spacer(modifier = Modifier.height(24.dp))
                         }
                     }
+                }
+
+                // LINE 風格主題小舖全螢幕頁面
+                if (showThemeStore) {
+                    ThemeStoreScreen(
+                        currentThemeMode = themeMode,
+                        onApplyTheme = { newMode ->
+                            themeMode = newMode
+                            saveInt("theme_mode", newMode)
+                        },
+                        onDismiss = { showThemeStore = false }
+                    )
                 }
 
                 // 全螢幕無縫大圖與輪播檢視層
