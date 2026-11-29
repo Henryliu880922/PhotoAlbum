@@ -13,24 +13,47 @@ val localProps = Properties().apply {
 }
 
 android {
-    namespace = "com.example.photoalbum"
+    namespace = "com.henryliu.photoalbum"
     compileSdk = 37
 
     defaultConfig {
-        // ...
+        applicationId = "com.henryliu.photoalbum"
         minSdk = 26
+        targetSdk = 37
         versionCode = 14
         versionName = "1.1.5"
         buildConfigField("int", "BUILD_NUMBER", "5")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
     lint {
         disable += "RequestInstallPackagesPolicy"
     }
+
     buildFeatures {
+        resValues = true
         compose = true
         buildConfig = true
     }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            applicationIdSuffix = ".github"
+            resValue("string", "app_name", "電子相簿 (GitHub)")
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "true")
+        }
+        create("play") {
+            dimension = "distribution"
+            versionCode = 1
+            versionName = "1.0.0"
+            resValue("string", "app_name", "電子相簿")
+            buildConfigField("int", "BUILD_NUMBER", "1")
+            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
+        }
+    }
+
     signingConfigs {
         create("release") {
             val envKeystore = System.getenv("KEYSTORE_FILE")
@@ -42,7 +65,7 @@ android {
                 keyPassword = System.getenv("KEY_PASSWORD")
             } else {
                 // 本機 Android Studio 環境
-                val storePath = localProps.getProperty("RELEASE_STORE_FILE") ?: "photoalbum-release.jks"
+                val storePath = localProps.getProperty("RELEASE_STORE_FILE") ?: "release.jks"
                 storeFile = rootProject.file(storePath)
                 storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD") ?: ""
                 keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS") ?: "photoalbum"
@@ -70,9 +93,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
-    }
-    buildFeatures {
-        compose = true
     }
 }
 

@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">PhotoAlbum</string>
 
     <!-- Main Screen & Top Bar -->
     <string name="all_photos">All Photos</string>
@@ -38,7 +37,7 @@
     <string name="lang_en">English</string>
 
     <!-- About & GitHub Updater -->
-    <string name="about_app_title">PhotoAlbum</string>
+    <string name="about_app_title">About this app</string>
     <string name="version_name_format">Version: %1$s</string>
     <string name="build_number_format">Build: %1$d</string>
     <string name="developer_info">Developer: Henry Liu</string>
