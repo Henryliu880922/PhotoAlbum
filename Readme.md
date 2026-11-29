@@ -13,6 +13,12 @@
 * **繁體中文／英文切換**：支援中英文介面，在設定裡點一下就能即時切換。
 * **一鍵檢查更新**：不用手動重抓安裝檔，在 App 設定裡就能直接檢查並更新到最新版。
 
+# 畫面預覽
+
+| 畫面預覽 1 | 畫面預覽 2 | 畫面預覽 3 |
+| :---: | :---: | :---: |
+| <img src="screenshots/screenshot_1.png" width="220"/> | <img src="screenshots/screenshot_2.png" width="220"/> | <img src="screenshots/screenshot_3.png" width="220"/> |
+
 # 怎麼下載與安裝？
 
 1. 點進本頁面的 **[Releases（版本發布）](https://github.com/Henryliu880922/PhotoAlbum/releases)**。
