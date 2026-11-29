@@ -21,7 +21,7 @@
 
 | 畫面預覽 1 | 畫面預覽 2 | 畫面預覽 3 |
 | :---: | :---: | :---: |
-| <img src="screenshots/screenshot_1.png" width="220"/> | <img src="screenshots/screenshot_2.png" width="220"/> | <img src="screenshots/screenshot_3.png" width="220"/> |
+| <img src="screenshots/screenshot_1.png" width="220"/> | <img src="screenshots/screenshot_2.png" width="220"/> | <img src="screenshots/screenshot_3.png" width="220"/>  | <img src="screenshots/theme_preview.png" width="220" alt="主題小舖預覽" /> |
 
 # 怎麼下載與安裝？
 
