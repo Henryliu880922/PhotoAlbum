@@ -1,4 +1,4 @@
-package com.example.photoalbum
+package com.henryliu.photoalbum
 
 import android.app.PendingIntent
 import android.content.Context

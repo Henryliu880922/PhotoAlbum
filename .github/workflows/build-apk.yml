@@ -38,13 +38,13 @@ jobs:
           KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           ALIAS: ${{ secrets.ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleGithubRelease
 
       - name: Extract Version and Release Notes
         id: meta
         run: |
-          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
-          BUILD_NUM=$(grep -oP 'buildConfigField\("int",\s*"BUILD_NUMBER",\s*"\K[0-9]+' app/build.gradle.kts)
+          VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | head -n 1)
+          BUILD_NUM=$(grep -oP 'buildConfigField\("int",\s*"BUILD_NUMBER",\s*"\K[0-9]+' app/build.gradle.kts | head -n 1)
           BUILD_NUM=${BUILD_NUM:-1}
 
           if [ "$BUILD_NUM" -ge 2 ]; then
@@ -90,10 +90,10 @@ jobs:
 
       - name: Rename APK
         run: |
-          APK_FILE=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          APK_FILE=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           if [ -z "$APK_FILE" ]; then
-            echo "Error: No APK found in app/build/outputs/apk/release"
-            ls -la app/build/outputs/apk/release || true
+            echo "Error: No APK found in app/build/outputs/apk/github/release"
+            ls -la app/build/outputs/apk/github/release || true
             exit 1
           fi
           echo "Found APK: $APK_FILE"

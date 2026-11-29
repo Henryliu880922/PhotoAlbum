@@ -1,5 +1,4 @@
 <resources>
-    <string name="app_name">電子相簿</string>
 
     <!-- 主畫面與頂部工具列 -->
     <string name="all_photos">全部照片</string>
@@ -38,7 +37,7 @@
     <string name="lang_en">English</string>
 
     <!-- 關於與 GitHub 線上下載更新 -->
-    <string name="about_app_title">電子相簿 (PhotoAlbum)</string>
+    <string name="about_app_title">關於此程式</string>
     <string name="version_name_format">程式版號：%1$s</string>
     <string name="build_number_format">組建號：%1$d</string>
     <string name="developer_info">作者：夜宏</string>

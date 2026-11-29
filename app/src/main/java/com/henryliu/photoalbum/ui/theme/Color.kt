@@ -1,4 +1,4 @@
-package com.example.photoalbum.ui.theme
+package com.henryliu.photoalbum.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

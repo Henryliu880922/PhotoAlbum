@@ -1,4 +1,4 @@
-package com.example.photoalbum
+package com.henryliu.photoalbum
 
 import android.content.ContentUris
 import android.content.Context
