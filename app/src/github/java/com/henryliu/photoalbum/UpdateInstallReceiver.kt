@@ -97,7 +97,8 @@ class UpdateInstallReceiver : BroadcastReceiver() {
 
         val appName = context.getString(R.string.app_name)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification_photoalbum)
+            .setColor(0xFF8D6E63.toInt())
             .setContentTitle("$appName 已更新完成")
             .setContentText("已安裝最新版本，請點擊此通知重新開啟應用程式。")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
