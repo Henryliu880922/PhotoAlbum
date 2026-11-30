@@ -1,7 +1,5 @@
-# PhotoAlbum 電子相簿
-
 <p align="center">
-  <img src="screenshots/feature_graphic_1024x500.png" width="100%" alt="電子相簿 PhotoAlbum Banner" />
+  <img src="screenshots/feature_graphic_1024x500.png" width="100%" alt="PhotoAlbum 電子相簿" />
 </p>
 
 ![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
