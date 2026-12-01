@@ -75,5 +75,15 @@
     <string name="viewer_status_running_format">輪播中 (%1$d / %2$d) · 點擊隱藏介面 · 長按返回</string>
     <string name="viewer_status_paused_format">%1$d / %2$d · 點擊隱藏介面 · 長按返回</string>
 
+    <!-- 夜間定時休眠 -->
+    <string name="night_sleep_title">夜間定時休眠</string>
+    <string name="night_sleep_desc">指定時段內自動暫停輪播並調暗螢幕，適合床頭或客廳相框</string>
+    <string name="night_sleep_start_label">開始時間：%1$s</string>
+    <string name="night_sleep_end_label">結束時間：%1$s</string>
+    <string name="night_sleep_clock_title">休眠時顯示極暗床頭時鐘</string>
+    <string name="night_sleep_clock_desc">關閉則為完全純黑畫面；輕點螢幕可臨時喚醒 15 秒</string>
+    <string name="night_sleep_active_hint">夜間休眠中 · 輕點螢幕可暫時喚醒 15 秒</string>
+    <string name="night_sleep_active_hint_no_clock">夜間休眠中 · 輕點螢幕喚醒</string>
+
 </resources>
 

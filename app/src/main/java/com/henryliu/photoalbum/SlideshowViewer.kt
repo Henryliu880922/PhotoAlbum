@@ -107,6 +107,53 @@ fun rememberCurrentDateTimeString(): String {
     return dateTimeText
 }
 
+fun isWithinNightSleepWindow(
+    enabled: Boolean,
+    startHour: Int,
+    startMinute: Int,
+    endHour: Int,
+    endMinute: Int,
+    calendar: java.util.Calendar = java.util.Calendar.getInstance()
+): Boolean {
+    if (!enabled) return false
+    val nowMinutes = calendar.get(java.util.Calendar.HOUR_OF_DAY) * 60 +
+        calendar.get(java.util.Calendar.MINUTE)
+    val startMinutes = startHour * 60 + startMinute
+    val endMinutes = endHour * 60 + endMinute
+    if (startMinutes == endMinutes) return false
+    return if (startMinutes < endMinutes) {
+        nowMinutes in startMinutes until endMinutes
+    } else {
+        nowMinutes >= startMinutes || nowMinutes < endMinutes
+    }
+}
+
+@Composable
+fun rememberIsNightSleepActive(
+    enabled: Boolean,
+    startHour: Int,
+    startMinute: Int,
+    endHour: Int,
+    endMinute: Int
+): Boolean {
+    var isSleeping by remember(enabled, startHour, startMinute, endHour, endMinute) {
+        mutableStateOf(
+            isWithinNightSleepWindow(enabled, startHour, startMinute, endHour, endMinute)
+        )
+    }
+    LaunchedEffect(enabled, startHour, startMinute, endHour, endMinute) {
+        if (!enabled) {
+            isSleeping = false
+            return@LaunchedEffect
+        }
+        while (true) {
+            isSleeping = isWithinNightSleepWindow(enabled, startHour, startMinute, endHour, endMinute)
+            delay(5.seconds)
+        }
+    }
+    return isSleeping
+}
+
 @Composable
 fun SlideshowViewer(
     photoUris: List<Uri>,
@@ -115,13 +162,50 @@ fun SlideshowViewer(
     showOverlay: Boolean,
     onToggleOverlay: () -> Unit,
     onChangeIndex: (Int) -> Unit,
-    onExitViewer: () -> Unit
+    onExitViewer: () -> Unit,
+    isNightSleepActive: Boolean = false,
+    showNightSleepClock: Boolean = true
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
     val currentUri = photoUris.getOrNull(currentIndex) ?: return
 
+    var tempWakeUntilMillis by remember { mutableLongStateOf(0L) }
+    var isTempAwake by remember { mutableStateOf(false) }
+
+    LaunchedEffect(tempWakeUntilMillis, isNightSleepActive) {
+        if (!isNightSleepActive) {
+            isTempAwake = false
+            tempWakeUntilMillis = 0L
+            return@LaunchedEffect
+        }
+        val remaining = tempWakeUntilMillis - System.currentTimeMillis()
+        if (remaining > 0L) {
+            isTempAwake = true
+            delay(remaining)
+        }
+        isTempAwake = false
+    }
+
+    val effectiveNightSleep = isNightSleepActive && !isTempAwake
+
     val view = LocalView.current
+    DisposableEffect(view, effectiveNightSleep) {
+        val window = (view.context as? Activity)?.window
+        if (window != null) {
+            val lp = window.attributes
+            lp.screenBrightness = if (effectiveNightSleep) 0.01f else -1.0f
+            window.attributes = lp
+        }
+        onDispose {
+            if (window != null) {
+                val lp = window.attributes
+                lp.screenBrightness = -1.0f
+                window.attributes = lp
+            }
+        }
+    }
+
     DisposableEffect(view) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
@@ -375,6 +459,60 @@ fun SlideshowViewer(
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
+                }
+            }
+        }
+
+        // 夜間定時休眠純黑保護層（點擊可暫時喚醒 15 秒，長按退出全螢幕）
+        AnimatedVisibility(
+            visible = effectiveNightSleep,
+            enter = fadeIn(animationSpec = tween(600)),
+            exit = fadeOut(animationSpec = tween(400)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val nightClockFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+            var nightClockText by remember { mutableStateOf(nightClockFormatter.format(Date())) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    nightClockText = nightClockFormatter.format(Date())
+                    delay(5.seconds)
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .combinedClickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            tempWakeUntilMillis = System.currentTimeMillis() + 15_000L
+                        },
+                        onLongClick = onExitViewer
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (showNightSleepClock) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.graphicsLayer {
+                            translationX = pixelShiftX.dp.toPx()
+                            translationY = pixelShiftY.dp.toPx()
+                        }
+                    ) {
+                        Text(
+                            text = nightClockText,
+                            color = Color.White,
+                            style = MaterialTheme.typography.displayLarge
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.night_sleep_active_hint),
+                            color = Color.White.copy(alpha = 0.7f),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 }
             }
         }

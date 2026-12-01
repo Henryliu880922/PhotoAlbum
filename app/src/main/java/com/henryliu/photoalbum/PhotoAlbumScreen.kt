@@ -261,6 +261,19 @@ fun PhotoAlbumApp() {
         var selectedFolder by remember { mutableStateOf(prefs.getString("selected_folder", null)) }
         var slideshowSeconds by remember { mutableIntStateOf(prefs.getInt("slideshow_seconds", 5)) }
         var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", true)) }
+        var nightSleepEnabled by remember { mutableStateOf(prefs.getBoolean("night_sleep_enabled", false)) }
+        var nightSleepStartHour by remember { mutableIntStateOf(prefs.getInt("night_sleep_start_hour", 23)) }
+        var nightSleepStartMinute by remember { mutableIntStateOf(prefs.getInt("night_sleep_start_minute", 0)) }
+        var nightSleepEndHour by remember { mutableIntStateOf(prefs.getInt("night_sleep_end_hour", 7)) }
+        var nightSleepEndMinute by remember { mutableIntStateOf(prefs.getInt("night_sleep_end_minute", 0)) }
+        var nightSleepShowClock by remember { mutableStateOf(prefs.getBoolean("night_sleep_show_clock", true)) }
+        val isNightSleepActive = rememberIsNightSleepActive(
+            enabled = nightSleepEnabled,
+            startHour = nightSleepStartHour,
+            startMinute = nightSleepStartMinute,
+            endHour = nightSleepEndHour,
+            endMinute = nightSleepEndMinute
+        )
         var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) }
         var savedLastIndex by remember { mutableIntStateOf(prefs.getInt("last_viewer_index", 0)) }
 
@@ -320,8 +333,8 @@ fun PhotoAlbumApp() {
                 }
             }
 
-            LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, photoUris.size) {
-                if (isSlideshowRunning && viewerIndex != null && photoUris.isNotEmpty()) {
+            LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, photoUris.size, isNightSleepActive) {
+                if (isSlideshowRunning && !isNightSleepActive && viewerIndex != null && photoUris.isNotEmpty()) {
                     delay(slideshowSeconds.seconds)
                     updateViewerIndex(((viewerIndex ?: 0) + 1) % photoUris.size)
                 }
@@ -865,6 +878,116 @@ fun PhotoAlbumApp() {
                                 )
                             }
 
+                            HorizontalDivider()
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.night_sleep_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.night_sleep_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = nightSleepEnabled,
+                                    onCheckedChange = {
+                                        nightSleepEnabled = it
+                                        saveBoolean("night_sleep_enabled", it)
+                                    }
+                                )
+                            }
+
+                            if (nightSleepEnabled) {
+                                val startFormatted = String.format(
+                                    java.util.Locale.getDefault(),
+                                    "%02d:%02d",
+                                    nightSleepStartHour,
+                                    nightSleepStartMinute
+                                )
+                                val endFormatted = String.format(
+                                    java.util.Locale.getDefault(),
+                                    "%02d:%02d",
+                                    nightSleepEndHour,
+                                    nightSleepEndMinute
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            android.app.TimePickerDialog(
+                                                context,
+                                                { _, h, m ->
+                                                    nightSleepStartHour = h
+                                                    nightSleepStartMinute = m
+                                                    saveInt("night_sleep_start_hour", h)
+                                                    saveInt("night_sleep_start_minute", m)
+                                                },
+                                                nightSleepStartHour,
+                                                nightSleepStartMinute,
+                                                true
+                                            ).show()
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(stringResource(R.string.night_sleep_start_label, startFormatted))
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            android.app.TimePickerDialog(
+                                                context,
+                                                { _, h, m ->
+                                                    nightSleepEndHour = h
+                                                    nightSleepEndMinute = m
+                                                    saveInt("night_sleep_end_hour", h)
+                                                    saveInt("night_sleep_end_minute", m)
+                                                },
+                                                nightSleepEndHour,
+                                                nightSleepEndMinute,
+                                                true
+                                            ).show()
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(stringResource(R.string.night_sleep_end_label, endFormatted))
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.night_sleep_clock_title),
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.night_sleep_clock_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = nightSleepShowClock,
+                                        onCheckedChange = {
+                                            nightSleepShowClock = it
+                                            saveBoolean("night_sleep_show_clock", it)
+                                        }
+                                    )
+                                }
+                            }
+
                             if (photoUris.isNotEmpty() && savedLastIndex > 0) {
                                 OutlinedButton(
                                     onClick = {
@@ -1065,6 +1188,12 @@ fun PhotoAlbumApp() {
                                     selectedFolder = null
                                     slideshowSeconds = 5
                                     keepScreenOn = true
+                                    nightSleepEnabled = false
+                                    nightSleepStartHour = 23
+                                    nightSleepStartMinute = 0
+                                    nightSleepEndHour = 7
+                                    nightSleepEndMinute = 0
+                                    nightSleepShowClock = true
                                     themeMode = 0
                                     savedLastIndex = 0
                                     applyAppLanguage(context, "system")
@@ -1293,7 +1422,9 @@ fun PhotoAlbumApp() {
                             onExitViewer = {
                                 isSlideshowRunning = false
                                 viewerIndex = null
-                            }
+                            },
+                            isNightSleepActive = isNightSleepActive,
+                            showNightSleepClock = nightSleepShowClock
                         )
                     }
                 }

@@ -75,4 +75,14 @@
     <string name="viewer_status_running_format">Slideshow (%1$d / %2$d) · Tap to hide UI · Long press to exit</string>
     <string name="viewer_status_paused_format">%1$d / %2$d · Tap to hide UI · Long press to exit</string>
 
+    <!-- Night Sleep Schedule -->
+    <string name="night_sleep_title">Night Sleep Schedule</string>
+    <string name="night_sleep_desc">Pause slideshow and dim screen during scheduled hours</string>
+    <string name="night_sleep_start_label">Start: %1$s</string>
+    <string name="night_sleep_end_label">End: %1$s</string>
+    <string name="night_sleep_clock_title">Show Dim Bedside Clock</string>
+    <string name="night_sleep_clock_desc">Turn off for pure black screen; tap to wake for 15s</string>
+    <string name="night_sleep_active_hint">Night Sleep Active · Tap screen to wake for 15s</string>
+    <string name="night_sleep_active_hint_no_clock">Night Sleep Active · Tap to wake</string>
+
 </resources>
