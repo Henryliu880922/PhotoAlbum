@@ -5,6 +5,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
 ![Tech](https://img.shields.io/badge/Built%20with-Kotlin%20%26%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![GitHub Release](https://img.shields.io/github/v/release/Henryliu880922/PhotoAlbum?label=GitHub%20Latest)](https://github.com/Henryliu880922/PhotoAlbum/releases)
+[![Google Play Closed Test](https://img.shields.io/badge/Google%20Play-封閉測試進行中-414141?logo=google-play&logoColor=3DDC84)](https://play.google.com/apps/testing/com.henryliu.photoalbum)
 
 把閒置的 Android 手機或平板，變成好看又實用的桌面數位相框。
 
@@ -27,8 +28,13 @@
 
 # 怎麼下載與安裝？
 
+### 方式一：Google Play 封閉測試版（純離線無網路權限）
+1. 先加入 **[PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)**（點擊頁面上的「加入群組」）。
+2. 使用同一個 Google 帳號開啟 **[Google Play 測試人員加入頁面](https://play.google.com/apps/testing/com.henryliu.photoalbum)**，點擊「成為測試人員」後即可直接前往 Google Play 商店下載安裝。
+
+### 方式二：GitHub Releases 版（搶先體驗最新功能）
 1. 點進本頁面的 **[Releases（版本發布）](https://github.com/Henryliu880922/PhotoAlbum/releases)**。
-2. 下載最新版本的 `.apk` 檔案（例如 `PhotoAlbum-v1.1.7.apk`）。
+2. 下載最新版本的 `.apk` 檔案（例如 `PhotoAlbum-v1.1.8.apk`）。
 3. 在手機或平板上點擊安裝（若系統提示，請允許「安裝未知應用程式」）。
 4. 以後有新版本時，直接打開 App 的 **設定 > 關於與更新** 就能線上更新，原本的設定都會保留。
 
@@ -59,8 +65,8 @@
   * **切換「純黑劇院」主題**：於「主題小舖」選擇純黑劇院主題，讓背景像素完全關閉不發光並降低面板溫度。
   * **單擊隱藏固定資訊列**：輪播時輕點螢幕中央即可隱藏角落的時鐘與電量顯示，避免固定位置的靜態高亮度文字長時間點亮。
   * **適度調降螢幕亮度**：作為桌面相框長時間插電展示時，建議將系統亮度維持在 40%～60% 之間，即可大幅延長 OLED 面板壽命。
-* **如何參與 12 月的 Google Play 封閉測試？**
-  * 請先加入上方的 [PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)，開放測試後會於群組內公告下載連結（依 Google Play 規範，測試期間需於裝置保留應用程式滿 14 天）。
+* **如何參與目前的 Google Play 封閉測試？**
+  * 目前封閉測試已開放！請先加入 [PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)，接著使用同一組 Google 帳號點擊 [Google Play 測試加入連結](https://play.google.com/apps/testing/com.henryliu.photoalbum) 即可從 Play 商店安裝（依 Google Play 規範，測試期間需於裝置保留應用程式滿 14 天）。
 
 # 問題回報與隱私權政策
 
@@ -70,6 +76,11 @@
 # GitHub 版本更新紀錄 (Changelog)
 
 > 以下為 **GitHub Releases 版本**之迭代紀錄；Google Play 商店版將於上架後獨立維護其商店版本號（首發為 `v1.0.0`）。
+### v1.1.8
+* **修正** 螢幕上下或左右翻轉時不再重建畫面閃現相簿總覽，輪播過程中可無縫流暢轉向。
+* **修正** 進入全螢幕輪播時徹底隱藏頂部系統狀態列與導覽列，實現真正的滿版無邊框相框體驗。
+* **優化** 為線上更新完成通知建立純白單色相框矢量圖示，確保狀態列與橫幅通知圖示清晰顯示。
+
 ### v1.1.7
 * **新增** 輪播畫面內建 **OLED 螢幕防烙印保護（Pixel Shift）**：每 45 秒平滑微移角落時鐘、電池電量與底部狀態列（`±6dp` 循環軌跡），避免固定像素長期高亮度點亮。
 * **新增** 輪播閒置自動微暗（Auto-Dimming）：自動輪播無操作滿 3 分鐘後，資訊疊加層透明度自動降至 45%，觸控螢幕即恢復 100% 清晰顯示。
