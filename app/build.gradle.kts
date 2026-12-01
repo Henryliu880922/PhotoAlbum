@@ -20,7 +20,7 @@ android {
         applicationId = "com.henryliu.photoalbum"
         minSdk = 26
         targetSdk = 37
-        versionCode = 26
+        versionCode = 36
         versionName = "1.1.9"
         buildConfigField("int", "BUILD_NUMBER", "1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -46,8 +46,8 @@ android {
         }
         create("play") {
             dimension = "distribution"
-            versionCode = 1
-            versionName = "1.0.1"
+            versionCode = 2
+            versionName = "1.0.3"
             resValue("string", "app_name", "電子相簿")
             buildConfigField("int", "BUILD_NUMBER", "1")
             buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
@@ -81,7 +81,8 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
