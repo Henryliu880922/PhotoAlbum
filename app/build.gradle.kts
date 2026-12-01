@@ -46,7 +46,7 @@ android {
         }
         create("play") {
             dimension = "distribution"
-            versionCode = 2
+            versionCode = 3
             versionName = "1.0.3"
             resValue("string", "app_name", "電子相簿")
             buildConfigField("int", "BUILD_NUMBER", "1")
