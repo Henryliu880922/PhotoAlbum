@@ -298,6 +298,9 @@ fun PhotoAlbumApp() {
             endMinute = nightSleepEndMinute
         )
         var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) }
+        var showWelcomeGuide by remember {
+            mutableStateOf(!prefs.getBoolean("has_seen_welcome_guide", false))
+        }
         var savedLastIndex by remember { mutableIntStateOf(prefs.getInt("last_viewer_index", 0)) }
 
         fun saveInt(key: String, value: Int) = prefs.edit { putInt(key, value) }
@@ -1306,6 +1309,16 @@ fun PhotoAlbumApp() {
                             // 區塊 5：權限與重置管理
                             OutlinedButton(
                                 onClick = {
+                                    showSettings = false
+                                    showWelcomeGuide = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.view_welcome_guide_btn))
+                            }
+
+                            OutlinedButton(
+                                onClick = {
                                     val intent = Intent(
                                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                         Uri.fromParts("package", context.packageName, null)
@@ -1543,6 +1556,38 @@ fun PhotoAlbumApp() {
                             saveInt("theme_mode", newMode)
                         },
                         onDismiss = { showThemeStore = false }
+                    )
+                }
+
+                // 首次開啟使用說明導覽對話框
+                if (showWelcomeGuide) {
+                    AlertDialog(
+                        onDismissRequest = {
+                            showWelcomeGuide = false
+                            saveBoolean("has_seen_welcome_guide", true)
+                        },
+                        title = {
+                            Text(
+                                text = stringResource(R.string.welcome_guide_title),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                        },
+                        text = {
+                            Text(
+                                text = stringResource(R.string.welcome_guide_body),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showWelcomeGuide = false
+                                    saveBoolean("has_seen_welcome_guide", true)
+                                }
+                            ) {
+                                Text(stringResource(R.string.welcome_guide_confirm))
+                            }
+                        }
                     )
                 }
 

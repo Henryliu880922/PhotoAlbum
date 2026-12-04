@@ -93,5 +93,11 @@
     <string name="hidden_folders_empty">目前沒有偵測到可管理的資料夾</string>
     <string name="hidden_folders_restore_all">全部恢復顯示</string>
 
+    <!-- 首次使用說明 -->
+    <string name="welcome_guide_title">歡迎使用《電子相簿》</string>
+    <string name="welcome_guide_body">把閒置手機或平板變成質感數位相框，純本機運作、不上傳任何照片：\n\n• 點擊任意相片：立即進入全螢幕自動輪播，左右滑動可手動切換、長按返回總覽。\n• 輪播時輕點螢幕：可切換顯示或隱藏即時時鐘與電池電量。\n• 右上角「設定」：可指定播放資料夾、設定「隱藏資料夾」、調整切換秒數或更換主題。\n• 夜間定時休眠：設定每日休眠時段後會自動調暗螢幕，適合當作床頭時鐘使用。</string>
+    <string name="welcome_guide_confirm">開始使用</string>
+    <string name="view_welcome_guide_btn">查看使用說明</string>
+
 </resources>
 

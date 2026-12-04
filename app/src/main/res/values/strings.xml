@@ -93,4 +93,10 @@
     <string name="hidden_folders_empty">No folders detected</string>
     <string name="hidden_folders_restore_all">Restore All</string>
 
+    <!-- First-Time Welcome Guide -->
+    <string name="welcome_guide_title">Welcome to PhotoAlbum</string>
+    <string name="welcome_guide_body">Turn your phone or tablet into an offline digital photo frame — zero cloud uploads:\n\n• Tap any photo: Enter full-screen slideshow. Swipe left/right to browse, or long-press to exit.\n• Tap screen during slideshow: Toggle the live clock and battery indicator.\n• Top-right Settings: Filter folders, manage Hidden Folders, adjust slide interval, or switch themes.\n• Night Sleep Schedule: Automatically dims the screen during custom bedtime hours as a bedside clock.</string>
+    <string name="welcome_guide_confirm">Get Started</string>
+    <string name="view_welcome_guide_btn">View User Guide</string>
+
 </resources>
