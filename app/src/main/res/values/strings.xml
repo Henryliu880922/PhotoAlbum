@@ -85,4 +85,12 @@
     <string name="night_sleep_active_hint">Night Sleep Active · Tap screen to wake for 15s</string>
     <string name="night_sleep_active_hint_no_clock">Night Sleep Active · Tap to wake</string>
 
+    <!-- Hidden Folders -->
+    <string name="hidden_folders_title">Hidden Folders</string>
+    <string name="hidden_folders_desc">Hidden folders are excluded from All Photos and slideshow (original files untouched)</string>
+    <string name="hidden_folders_manage_btn">Manage Hidden Folders (%1$d hidden)</string>
+    <string name="hidden_folders_collapse_btn">Hide Folder List</string>
+    <string name="hidden_folders_empty">No folders detected</string>
+    <string name="hidden_folders_restore_all">Restore All</string>
+
 </resources>

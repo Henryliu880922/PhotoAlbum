@@ -121,7 +121,8 @@ private data class DirectMediaSnapshot(
 
 private fun scanDirectMediaSnapshot(
     sortNewestFirst: Boolean,
-    selectedFolder: String?
+    selectedFolder: String?,
+    hiddenFolders: Set<String> = emptySet()
 ): DirectMediaSnapshot {
     val externalRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
     val allImageFiles = mutableListOf<File>()
@@ -151,7 +152,19 @@ private fun scanDirectMediaSnapshot(
     }
 
     val filteredFiles = if (selectedFolder == null) {
-        allImageFiles
+        if (hiddenFolders.isEmpty()) {
+            allImageFiles
+        } else {
+            allImageFiles.filter { file ->
+                val parentPath = file.parentFile?.absolutePath ?: ""
+                val relativeFolder = if (parentPath.startsWith(externalRoot)) {
+                    parentPath.removePrefix(externalRoot)
+                } else {
+                    file.parentFile?.name ?: ""
+                }
+                relativeFolder !in hiddenFolders
+            }
+        }
     } else {
         allImageFiles.filter { file ->
             val parentPath = file.parentFile?.absolutePath ?: ""
@@ -259,6 +272,16 @@ fun PhotoAlbumApp() {
         var gridColumns by remember { mutableIntStateOf(prefs.getInt("grid_columns", 3)) }
         var sortNewestFirst by remember { mutableStateOf(prefs.getBoolean("sort_newest_first", true)) }
         var selectedFolder by remember { mutableStateOf(prefs.getString("selected_folder", null)) }
+        var hiddenFolders by remember {
+            mutableStateOf(prefs.getStringSet("hidden_folders", emptySet())?.toSet() ?: emptySet())
+        }
+        var allDetectedFolders by remember { mutableStateOf<List<String>>(emptyList()) }
+        var showHiddenFoldersManager by remember { mutableStateOf(false) }
+
+        fun saveHiddenFolders(updated: Set<String>) {
+            hiddenFolders = updated
+            prefs.edit { putStringSet("hidden_folders", updated) }
+        }
         var slideshowSeconds by remember { mutableIntStateOf(prefs.getInt("slideshow_seconds", 5)) }
         var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", true)) }
         var nightSleepEnabled by remember { mutableStateOf(prefs.getBoolean("night_sleep_enabled", false)) }
@@ -371,40 +394,50 @@ fun PhotoAlbumApp() {
             fun refreshMediaLibrary(syncSystemMediaStore: Boolean = false) {
                 if (!hasPermission) return
                 coroutineScope.launch {
+                    val currentHidden = hiddenFolders
                     val snapshot = withContext(Dispatchers.IO) {
-                        scanDirectMediaSnapshot(sortNewestFirst, selectedFolder)
+                        scanDirectMediaSnapshot(sortNewestFirst, selectedFolder, currentHidden)
                     }
                     val msFolders = withContext(Dispatchers.IO) {
                         MediaRepository.loadImageFolders(context)
                     }
-                    val msUris = withContext(Dispatchers.IO) {
-                        MediaRepository.loadDeviceImages(context, sortNewestFirst, selectedFolder)
+
+                    val allFolders = (snapshot.folders + msFolders).distinct().sorted()
+                    if (allFolders != allDetectedFolders) {
+                        allDetectedFolders = allFolders
                     }
 
-                    val combinedFolders = (snapshot.folders + msFolders).distinct().sorted()
-                    if (combinedFolders != folderList) {
-                        folderList = combinedFolders
+                    val visibleFolders = allFolders.filter { it !in currentHidden }
+                    if (visibleFolders != folderList) {
+                        folderList = visibleFolders
                     }
 
-                    val folderWasReset = selectedFolder != null && selectedFolder !in combinedFolders
-                    if (folderWasReset) {
+                    val effectiveSelected = if (selectedFolder != null && selectedFolder !in visibleFolders) {
                         selectedFolder = null
                         saveString("selected_folder", null)
+                        null
+                    } else {
+                        selectedFolder
                     }
 
-                    val directUris = if (folderWasReset) {
+                    val directUris = if (effectiveSelected != selectedFolder) {
                         withContext(Dispatchers.IO) {
-                            scanDirectMediaSnapshot(sortNewestFirst, null).uris
+                            scanDirectMediaSnapshot(sortNewestFirst, effectiveSelected, currentHidden).uris
                         }
                     } else {
                         snapshot.uris
                     }
-                    val mediaStoreUris = if (folderWasReset) {
-                        withContext(Dispatchers.IO) {
+
+                    val mediaStoreUris = withContext(Dispatchers.IO) {
+                        if (effectiveSelected != null) {
+                            MediaRepository.loadDeviceImages(context, sortNewestFirst, effectiveSelected)
+                        } else if (currentHidden.isEmpty()) {
                             MediaRepository.loadDeviceImages(context, sortNewestFirst, null)
+                        } else {
+                            visibleFolders.flatMap { folder ->
+                                MediaRepository.loadDeviceImages(context, sortNewestFirst, folder)
+                            }.distinct()
                         }
-                    } else {
-                        msUris
                     }
 
                     val finalUris = when {
@@ -451,7 +484,7 @@ fun PhotoAlbumApp() {
                 }
             }
 
-            LaunchedEffect(hasPermission, sortNewestFirst, selectedFolder) {
+            LaunchedEffect(hasPermission, sortNewestFirst, selectedFolder, hiddenFolders) {
                 if (hasPermission) {
                     refreshMediaLibrary(syncSystemMediaStore = true)
                 } else {
@@ -749,6 +782,8 @@ fun PhotoAlbumApp() {
                                         selected = selectedFolder == null,
                                         onClick = {
                                             selectedFolder = null
+                                    saveHiddenFolders(emptySet())
+                                    showHiddenFoldersManager = false
                                             saveString("selected_folder", null)
                                             savedLastIndex = 0
                                             saveInt("last_viewer_index", 0)
@@ -766,6 +801,108 @@ fun PhotoAlbumApp() {
                                             },
                                             label = { Text(folderPath) }
                                         )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                Text(
+                                    text = stringResource(R.string.hidden_folders_title),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = stringResource(R.string.hidden_folders_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { showHiddenFoldersManager = !showHiddenFoldersManager },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            if (showHiddenFoldersManager) {
+                                                stringResource(R.string.hidden_folders_collapse_btn)
+                                            } else {
+                                                stringResource(R.string.hidden_folders_manage_btn, hiddenFolders.size)
+                                            }
+                                        )
+                                    }
+                                    if (hiddenFolders.isNotEmpty()) {
+                                        TextButton(
+                                            onClick = {
+                                                saveHiddenFolders(emptySet())
+                                                savedLastIndex = 0
+                                                saveInt("last_viewer_index", 0)
+                                            }
+                                        ) {
+                                            Text(stringResource(R.string.hidden_folders_restore_all))
+                                        }
+                                    }
+                                }
+
+                                if (showHiddenFoldersManager) {
+                                    if (allDetectedFolders.isEmpty()) {
+                                        Text(
+                                            text = stringResource(R.string.hidden_folders_empty),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            allDetectedFolders.forEach { folderPath ->
+                                                val isHidden = folderPath in hiddenFolders
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable {
+                                                            val next = if (isHidden) {
+                                                                hiddenFolders - folderPath
+                                                            } else {
+                                                                hiddenFolders + folderPath
+                                                            }
+                                                            saveHiddenFolders(next)
+                                                            savedLastIndex = 0
+                                                            saveInt("last_viewer_index", 0)
+                                                        }
+                                                        .padding(vertical = 4.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = folderPath,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = if (isHidden) {
+                                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onSurface
+                                                        },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    Switch(
+                                                        checked = isHidden,
+                                                        onCheckedChange = { checked ->
+                                                            val next = if (checked) {
+                                                                hiddenFolders + folderPath
+                                                            } else {
+                                                                hiddenFolders - folderPath
+                                                            }
+                                                            saveHiddenFolders(next)
+                                                            savedLastIndex = 0
+                                                            saveInt("last_viewer_index", 0)
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

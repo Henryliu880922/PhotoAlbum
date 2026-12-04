@@ -85,5 +85,13 @@
     <string name="night_sleep_active_hint">夜間休眠中 · 輕點螢幕可暫時喚醒 15 秒</string>
     <string name="night_sleep_active_hint_no_clock">夜間休眠中 · 輕點螢幕喚醒</string>
 
+    <!-- 隱藏資料夾 -->
+    <string name="hidden_folders_title">隱藏資料夾</string>
+    <string name="hidden_folders_desc">隱藏的資料夾不會出現在「全部資料夾」與輪播中（不影響手機原始檔案）</string>
+    <string name="hidden_folders_manage_btn">選擇要隱藏的資料夾（已隱藏 %1$d 個）</string>
+    <string name="hidden_folders_collapse_btn">收合隱藏資料夾清單</string>
+    <string name="hidden_folders_empty">目前沒有偵測到可管理的資料夾</string>
+    <string name="hidden_folders_restore_all">全部恢復顯示</string>
+
 </resources>
 
