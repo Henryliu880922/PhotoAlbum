@@ -46,8 +46,8 @@ android {
         }
         create("play") {
             dimension = "distribution"
-            versionCode = 4
-            versionName = "1.0.4"
+            versionCode = 5
+            versionName = "1.0.5"
             resValue("string", "app_name", "電子相簿")
             buildConfigField("int", "BUILD_NUMBER", "1")
             buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
@@ -81,6 +81,9 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         release {
+            ndk {
+                debugSymbolLevel = "FULL"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.getByName("release")
