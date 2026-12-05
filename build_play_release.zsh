@@ -20,34 +20,34 @@ print(m.group(1))
 ')
 
 echo "=== 1. 開始打包 Google Play Release: v${VERSION_NAME} (versionCode=${VERSION_CODE}) ==="
-./gradlew :app:bundlePlayRelease
+./gradlew :app:bundlePlayRelease --rerun-tasks
 
 AAB_SRC="app/build/outputs/bundle/playRelease/app-play-release.aab"
 SYM_SRC="app/build/outputs/native-debug-symbols/playRelease/native-debug-symbols.zip"
 
-echo "=== 2. 驗證原生簽章與偵錯符號 (.sym) 內容 ==="
+echo "=== 2. 驗證 AGP 原生簽章與偵錯符號 (.sym) 內容 ==="
 if [[ ! -f "$AAB_SRC" ]]; then
-  echo "❌ 錯誤：找不到產出的 AAB：$AAB_SRC"
+  echo "\033[1;31m❌ 錯誤：找不到產出的 AAB：$AAB_SRC\033[0m"
   exit 1
 fi
 
 if ! jarsigner -verify "$AAB_SRC" >/dev/null 2>&1; then
-  echo "❌ 錯誤：AAB 簽章驗證失敗（jarsigner -verify 未通過）"
+  echo "\033[1;31m❌ 錯誤：AAB 原生簽章驗證失敗（jarsigner -verify 未通過）\033[0m"
   exit 1
 fi
-echo "✅ AGP 原生 AAB 簽章驗證通過"
+echo "\033[1;32m✅ AGP 原生 AAB 簽章驗證通過\033[0m"
 
 if [[ ! -f "$SYM_SRC" ]]; then
-  echo "❌ 錯誤：找不到偵錯符號檔：$SYM_SRC"
+  echo "\033[1;31m❌ 錯誤：找不到外部偵錯符號檔：$SYM_SRC\033[0m"
   exit 1
 fi
 
 SYM_COUNT=$(unzip -l "$SYM_SRC" | grep -c '\.sym$' || true)
 if [[ "$SYM_COUNT" -lt 4 ]]; then
-  echo "❌ 錯誤：native-debug-symbols.zip 內僅找到 ${SYM_COUNT} 個 .sym 檔（預期至少 4 個）"
+  echo "\033[1;31m❌ 錯誤：native-debug-symbols.zip 內僅找到 ${SYM_COUNT} 個 .sym 檔（預期至少 4 個）\033[0m"
   exit 1
 fi
-echo "✅ 外部偵錯符號 ZIP 驗證通過（共包含 ${SYM_COUNT} 個架構符號檔）"
+echo "\033[1;32m✅ 外部偵錯符號 ZIP 驗證通過（共包含 ${SYM_COUNT} 個架構符號檔）\033[0m"
 
 echo "=== 3. 備份產物至 ${BACKUP_DIR} ==="
 mkdir -p "$BACKUP_DIR"
