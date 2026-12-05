@@ -215,6 +215,14 @@ tasks.matching { it.name == "bundlePlayRelease" }.configureEach {
     val aabProvider = playAabOutput
     val symZipProvider = playSymZipFile
     val tmpProvider = playMetaTmpDir
+    val ksPropsFile = rootProject.file("keystore.properties")
+    val androidExt = project.extensions.getByType(com.android.build.api.dsl.ApplicationExtension::class.java)
+    val playSigning = androidExt.signingConfigs.findByName("play") ?: androidExt.signingConfigs.findByName("release")
+    val storeFileVal = playSigning?.storeFile
+    val storePassVal = playSigning?.storePassword
+    val keyAliasVal = playSigning?.keyAlias
+    val keyPassVal = playSigning?.keyPassword ?: storePassVal
+
     doLast {
         val aabFile = aabProvider.get().asFile
         val symZip = symZipProvider.get().asFile
@@ -234,6 +242,12 @@ tasks.matching { it.name == "bundlePlayRelease" }.configureEach {
             throw GradleException("Failed to unzip debugsymbols: $unzipOut")
         }
 
+        // 移除舊簽章目錄 META-INF/*.SF, *.RSA, *.DSA, *.EC 與 MANIFEST.MF 避免重簽衝突
+        ProcessBuilder("zip", "-d", "-q", aabFile.absolutePath, "META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/*.EC", "META-INF/MANIFEST.MF")
+            .redirectErrorStream(true)
+            .start()
+            .waitFor()
+
         val zipProc = ProcessBuilder("zip", "-r", "-q", aabFile.absolutePath, "BUNDLE-METADATA")
             .directory(metaRoot)
             .redirectErrorStream(true)
@@ -241,6 +255,25 @@ tasks.matching { it.name == "bundlePlayRelease" }.configureEach {
         val zipOut = zipProc.inputStream.bufferedReader().readText()
         if (zipProc.waitFor() != 0) {
             throw GradleException("Failed to inject debugsymbols into AAB: $zipOut")
+        }
+
+        // 使用專案設定的 Play Keystore 重新簽署 AAB
+        if (storeFileVal == null || !storeFileVal.exists() || storePassVal.isNullOrEmpty() || keyAliasVal.isNullOrEmpty()) {
+            throw GradleException("Play signingConfig missing or keystore not found: ${storeFileVal?.absolutePath}")
+        }
+        val signProc = ProcessBuilder(
+            "jarsigner",
+            "-sigalg", "SHA256withRSA",
+            "-digestalg", "SHA-256",
+            "-keystore", storeFileVal.absolutePath,
+            "-storepass", storePassVal,
+            "-keypass", keyPassVal ?: storePassVal,
+            aabFile.absolutePath,
+            keyAliasVal
+        ).redirectErrorStream(true).start()
+        val signOut = signProc.inputStream.bufferedReader().readText()
+        if (signProc.waitFor() != 0) {
+            throw GradleException("Failed to re-sign AAB after injecting debugsymbols: $signOut")
         }
     }
 }
