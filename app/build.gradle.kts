@@ -132,30 +132,73 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
-// 自動為預編譯原生函式庫（如 libandroidx.graphics.path.so）產生偵錯符號並包入 Play AAB
-tasks.matching { it.name == "extractPlayReleaseNativeDebugMetadata" }.configureEach {
-    doLast {
-        val ndkDir = android.ndkDirectory
-        val objcopy = ndkDir.walkTopDown().firstOrNull { it.name == "llvm-objcopy" || it.name == "llvm-objcopy.exe" }
-        val mergedLibsDir = layout.buildDirectory.dir("intermediates/merged_native_libs/playRelease/mergePlayReleaseNativeLibs/out/lib").get().asFile
-        val symOutDir = layout.buildDirectory.dir("outputs/native-debug-symbols/playRelease").get().asFile
-        if (objcopy != null && mergedLibsDir.exists()) {
-            val tempDir = layout.buildDirectory.dir("intermediates/auto_debug_symbols/playRelease").get().asFile
-            tempDir.deleteRecursively()
-            mergedLibsDir.walkTopDown().filter { it.isFile && it.extension == "so" }.forEach { soFile ->
-                val rel = soFile.relativeTo(mergedLibsDir).parentFile
-                val targetDir = File(tempDir, rel.path)
-                targetDir.mkdirs()
-                val symFile = File(targetDir, "${soFile.name}.sym")
-                exec {
-                    commandLine(objcopy.absolutePath, "--only-keep-debug", soFile.absolutePath, symFile.absolutePath)
-                }
+// 自動為預編譯原生函式庫（如 libandroidx.graphics.path.so）產生偵錯符號並包入 Play AAB（相容 Gradle 9 Configuration Cache）
+abstract class PackagePrebuiltNativeSymbolsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val ndkDir: DirectoryProperty
+
+    @get:InputDirectory
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val mergedLibsDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val tempDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val symOutDir: DirectoryProperty
+
+    @TaskAction
+    fun run() {
+        val ndk = ndkDir.get().asFile
+        val objcopy = ndk.walkTopDown().firstOrNull { it.name == "llvm-objcopy" || it.name == "llvm-objcopy.exe" } ?: return
+        val libsDir = mergedLibsDir.orNull?.asFile ?: return
+        if (!libsDir.exists()) return
+
+        val workDir = tempDir.get().asFile
+        workDir.deleteRecursively()
+        libsDir.walkTopDown().filter { it.isFile && it.extension == "so" }.forEach { soFile ->
+            val rel = soFile.relativeTo(libsDir).parentFile
+            val targetDir = File(workDir, rel.path)
+            targetDir.mkdirs()
+            val symFile = File(targetDir, "${soFile.name}.sym")
+            val proc = ProcessBuilder(
+                objcopy.absolutePath,
+                "--only-keep-debug",
+                soFile.absolutePath,
+                symFile.absolutePath
+            ).redirectErrorStream(true).start()
+            val exitCode = proc.waitFor()
+            if (exitCode != 0) {
+                throw GradleException("llvm-objcopy failed ($exitCode): ${proc.inputStream.bufferedReader().readText()}")
             }
-            symOutDir.mkdirs()
-            val outZip = File(symOutDir, "native-debug-symbols.zip")
-            ant.withGroovyBuilder {
-                "zip"("destfile" to outZip.absolutePath, "basedir" to tempDir.absolutePath)
+        }
+
+        val outDir = symOutDir.get().asFile
+        outDir.mkdirs()
+        val outZip = File(outDir, "native-debug-symbols.zip")
+        outZip.delete()
+        val archDirs = workDir.listFiles()?.filter { it.isDirectory }?.map { it.name } ?: emptyList()
+        if (archDirs.isNotEmpty()) {
+            val zipProc = ProcessBuilder(
+                listOf("zip", "-r", outZip.absolutePath) + archDirs
+            ).directory(workDir).redirectErrorStream(true).start()
+            val zipExit = zipProc.waitFor()
+            if (zipExit != 0) {
+                throw GradleException("zip failed ($zipExit): ${zipProc.inputStream.bufferedReader().readText()}")
             }
         }
     }
+}
+
+val packagePlayPrebuiltSymbols = tasks.register<PackagePrebuiltNativeSymbolsTask>("packagePlayPrebuiltNativeSymbols") {
+    ndkDir.set(androidComponents.sdkComponents.ndkDirectory)
+    mergedLibsDir.set(layout.buildDirectory.dir("intermediates/merged_native_libs/playRelease/mergePlayReleaseNativeLibs/out/lib"))
+    tempDir.set(layout.buildDirectory.dir("intermediates/auto_debug_symbols/playRelease"))
+    symOutDir.set(layout.buildDirectory.dir("outputs/native-debug-symbols/playRelease"))
+}
+
+tasks.matching { it.name == "extractPlayReleaseNativeDebugMetadata" }.configureEach {
+    finalizedBy(packagePlayPrebuiltSymbols)
 }
