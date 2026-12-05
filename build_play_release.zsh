@@ -48,7 +48,14 @@ if [[ "$SYM_COUNT" -eq 0 ]]; then
   echo "❌ 錯誤：native-debug-symbols.zip 內未包含任何 .sym 檔案"
   exit 1
 fi
-echo "✅ 偵錯符號驗證通過（共包含 ${SYM_COUNT} 個架構符號檔）"
+echo "✅ 外部偵錯符號 ZIP 驗證通過（共包含 ${SYM_COUNT} 個架構符號檔）"
+
+AAB_SYM_COUNT=$(unzip -l "$AAB_SRC" | grep -c 'BUNDLE-METADATA/com\.android\.tools\.build\.debugsymbols/.*\.sym$' || true)
+if [[ "$AAB_SYM_COUNT" -lt 4 ]]; then
+  echo "❌ 錯誤：AAB 內部缺少完整的 BUNDLE-METADATA/com.android.tools.build.debugsymbols/ 路徑（僅找到 ${AAB_SYM_COUNT} 個 .sym 檔）"
+  exit 1
+fi
+echo "✅ AAB 內部偵錯符號驗證通過（已內嵌 ${AAB_SYM_COUNT} 個架構符號檔）"
 
 echo "=== 3. 備份產物至 $BACKUP_DIR ==="
 mkdir -p "$BACKUP_DIR"
