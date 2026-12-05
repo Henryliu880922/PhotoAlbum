@@ -122,9 +122,9 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.exifinterface)
     testImplementation(libs.junit)
-    testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("androidx.compose.ui:ui-test-junit4-android:1.7.8")
-    testImplementation("androidx.compose.ui:ui-test-manifest:1.7.8")
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.ui.test.junit4.android)
+    testImplementation(libs.androidx.ui.test.manifest)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -193,6 +193,8 @@ abstract class PackagePrebuiltNativeSymbolsTask : DefaultTask() {
 }
 
 val packagePlayPrebuiltSymbols = tasks.register<PackagePrebuiltNativeSymbolsTask>("packagePlayPrebuiltNativeSymbols") {
+    group = "build"
+    description = "Generates and packages native debug symbols (.sym) for prebuilt libraries into Play AAB."
     ndkDir.set(androidComponents.sdkComponents.ndkDirectory)
     mergedLibsDir.set(layout.buildDirectory.dir("intermediates/merged_native_libs/playRelease/mergePlayReleaseNativeLibs/out/lib"))
     tempDir.set(layout.buildDirectory.dir("intermediates/auto_debug_symbols/playRelease"))
