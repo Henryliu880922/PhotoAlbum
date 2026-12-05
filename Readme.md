@@ -29,18 +29,11 @@
 | :---: | :---: | :---: | :---: |
 | <img src="screenshots/screenshot_1.png" width="200" alt="畫面預覽 1" /> | <img src="screenshots/screenshot_2.png" width="200" alt="畫面預覽 2" /> | <img src="screenshots/screenshot_3.png" width="200" alt="畫面預覽 3" /> | <img src="screenshots/theme_preview.png" width="200" alt="暖木相框主題" /> |
 
-# 最新更新
-
-### v1.2.3 (GitHub) / 1.0.6 (Google Play)
-- **建置與符號表最佳化**：Google Play `1.0.6`（`versionCode = 6`）配置 NDK `30.0.16248370` 與完整原生偵錯符號表；GitHub 版推進至 `v1.2.3`（`versionCode = 20`）。
-
-### v1.2.2 (GitHub) / 1.0.6 (Google Play)
-- **輪播時顯示照片拍攝資訊**：純本機讀取 EXIF 拍攝日期與相機型號（無 EXIF 時自動以檔案修改時間備援），於全螢幕輪播左下角顯示並支援 OLED 防烙印微移，可於設定自由開關。
-- **充電自動啟動輪播**：
-  - 整合 Android 系統「螢幕保護程式（Daydream）」，於系統設定選擇《電子相簿》後，插上電源或無線充電座即可自動啟動數位相框。
-  - 新增「開啟 App 時插電自動輪播」開關，接上充電線瞬間自動進入全螢幕輪播。
-
 # 怎麼下載與安裝？
+
+1. 前往本專案的 [GitHub Releases 頁面](https://github.com/Henryliu880922/PhotoAlbum/releases) 下載最新版的 `app-github-release-v1.2.3.apk`。
+2. 在 Android 手機或平板上點擊安裝檔（若系統提示安全性警告，請允許「安裝未知應用程式」）。
+3. 安裝完成後開啟《電子相簿》，授權相片讀取權限即可開始輪播；日後可在 App「設定」中一鍵檢查並更新版本。
 
 # 預計上架時程 (Roadmap)
 
@@ -80,6 +73,13 @@
 # GitHub 版本更新紀錄 (Changelog)
 
 > 以下為 **GitHub Releases 版本**之迭代紀錄；Google Play 商店版將於上架後獨立維護其商店版本號（首發為 `v1.0.0`）。
+### v1.2.3
+- **優化** 配置 NDK 與原生偵錯符號表建置流程，同步推進雙軌版本穩定度。
+
+### v1.2.2
+- **新增** **輪播時顯示照片拍攝資訊**：純本機讀取 EXIF 拍攝日期與相機型號（無 EXIF 時自動以檔案修改時間備援），於全螢幕輪播左下角顯示並支援 OLED 防烙印微移，可於設定自由開關。
+- **新增** **充電自動啟動輪播**：整合 Android 系統「螢幕保護程式（Daydream）」，於系統設定選擇《電子相簿》後插電即可自動啟動數位相框；並於 App 設定新增「開啟 App 時插電自動輪播」開關。
+
 ### v1.2.1
 * **新增** **首次使用說明導覽**：初次開啟 App 時顯示精簡操作指引（支援繁中／英文雙語），並可隨時從設定面板點擊「查看使用說明」重新檢視。
 
