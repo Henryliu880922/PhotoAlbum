@@ -14,14 +14,15 @@ val localProps = Properties().apply {
 
 android {
     namespace = "com.henryliu.photoalbum"
+    ndkVersion = "30.0.16248370"
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.henryliu.photoalbum"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
-        versionName = "1.2.2"
+        versionCode = 20
+        versionName = "1.2.3"
         buildConfigField("int", "BUILD_NUMBER", "1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

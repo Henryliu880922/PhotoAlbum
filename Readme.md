@@ -28,11 +28,16 @@
 
 # 怎麼下載與安裝？
 
-### 最新更新 (v1.2.2 / Google Play 1.0.6)
+### 最新更新
 
-- **輪播時顯示照片拍攝資訊**：純本機讀取 EXIF 拍攝日期與相機型號（支援 MediaStore / 檔案修改時間備援與 OLED 防烙印微移），可於設定開關顯示。
-- **充電自動啟動輪播**：整合 Android 系統螢幕保護程式（`DreamService`），並新增 App 內「插電自動啟動輪播」開關與系統設定快捷按鈕。
-- **雙軌版本同步**：GitHub 版推進至 `v1.2.2`（`versionCode = 19`），Google Play 封閉測試版推進至 `1.0.6`（`versionCode = 6`）。
+### v1.2.3 (GitHub) / 1.0.6 (Google Play)
+- **建置與符號表最佳化**：Google Play `1.0.6`（`versionCode = 6`）配置 NDK `30.0.16248370` 與完整原生偵錯符號表；GitHub 版推進至 `v1.2.3`（`versionCode = 20`）。
+
+### v1.2.2 (GitHub) / 1.0.6 (Google Play)
+- **輪播時顯示照片拍攝資訊**：純本機讀取 EXIF 拍攝日期與相機型號（無 EXIF 時自動以檔案修改時間備援），於全螢幕輪播左下角顯示並支援 OLED 防烙印微移，可於設定自由開關。
+- **充電自動啟動輪播**：
+  - 整合 Android 系統「螢幕保護程式（Daydream）」，於系統設定選擇《電子相簿》後，插上電源或無線充電座即可自動啟動數位相框。
+  - 新增「開啟 App 時插電自動輪播」開關，接上充電線瞬間自動進入全螢幕輪播。
 
 ## 方式一：Google Play 封閉測試版（純離線無網路權限）
 1. 先加入 **[PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)**（點擊頁面上的「加入群組」）。
