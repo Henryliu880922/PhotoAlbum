@@ -21,8 +21,8 @@ android {
         applicationId = "com.henryliu.photoalbum"
         minSdk = 26
         targetSdk = 37
-        versionCode = 20
-        versionName = "1.2.3"
+        versionCode = 21
+        versionName = "1.2.4"
         buildConfigField("int", "BUILD_NUMBER", "1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -47,8 +47,8 @@ android {
         }
         create("play") {
             dimension = "distribution"
-            versionCode = 7
-            versionName = "1.0.6"
+            versionCode = 8
+            versionName = "1.0.7"
             resValue("string", "app_name", "電子相簿")
             buildConfigField("int", "BUILD_NUMBER", "1")
             buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")

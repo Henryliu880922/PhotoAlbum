@@ -13,8 +13,14 @@ import java.util.Date
 import java.util.Locale
 
 data class PhotoMetadata(
+    val fileName: String? = null,
     val dateText: String? = null,
-    val cameraModel: String? = null
+    val dateTimeFull: String? = null,
+    val cameraModel: String? = null,
+    val exposureSummary: String? = null,
+    val resolutionText: String? = null,
+    val fileSizeText: String? = null,
+    val folderText: String? = null
 )
 
 object MediaRepository {
@@ -144,9 +150,40 @@ object MediaRepository {
         return imageList
     }
 
+    private fun formatByteSize(bytes: Long): String {
+        if (bytes <= 0L) return ""
+        val kb = 1024.0
+        val mb = kb * 1024.0
+        val gb = mb * 1024.0
+        return when {
+            bytes >= gb -> String.format(Locale.US, "%.2f GB", bytes / gb)
+            bytes >= mb -> String.format(Locale.US, "%.2f MB", bytes / mb)
+            bytes >= kb -> String.format(Locale.US, "%.1f KB", bytes / kb)
+            else -> "$bytes B"
+        }
+    }
+
+    private fun formatExposureTime(raw: String?): String? {
+        val sec = raw?.toDoubleOrNull() ?: return null
+        if (sec <= 0.0) return null
+        return if (sec >= 1.0) {
+            if (sec % 1.0 == 0.0) "${sec.toInt()}s" else String.format(Locale.US, "%.1fs", sec)
+        } else {
+            val denom = Math.round(1.0 / sec)
+            if (denom > 0) "1/${denom}s" else null
+        }
+    }
+
     fun loadPhotoMetadata(context: Context, uri: Uri): PhotoMetadata {
+        var fileName: String? = null
         var dateText: String? = null
+        var dateTimeFull: String? = null
         var cameraModel: String? = null
+        var exposureSummary: String? = null
+        var widthPx = 0
+        var heightPx = 0
+        var sizeBytes = 0L
+        var folderText: String? = null
 
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -154,40 +191,100 @@ object MediaRepository {
                 val rawDate = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
                     ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
                 if (!rawDate.isNullOrBlank()) {
-                    // EXIF 格式通常為 "yyyy:MM:dd HH:mm:ss"
-                    val datePart = rawDate.trim().substringBefore(" ")
+                    val trimmed = rawDate.trim()
+                    val datePart = trimmed.substringBefore(" ")
+                    val timePart = trimmed.substringAfter(" ", "").take(5)
                     val parts = datePart.split(":")
                     if (parts.size >= 3 && parts[0] != "0000") {
                         dateText = "${parts[0]}.${parts[1]}.${parts[2]}"
+                        dateTimeFull = if (timePart.isNotBlank()) "$dateText $timePart" else dateText
                     }
                 }
+                val make = exif.getAttribute(ExifInterface.TAG_MAKE)?.trim()
                 val model = exif.getAttribute(ExifInterface.TAG_MODEL)?.trim()
                 if (!model.isNullOrBlank()) {
-                    cameraModel = model
+                    cameraModel = if (!make.isNullOrBlank() && !model.startsWith(make, ignoreCase = true)) {
+                        "$make $model"
+                    } else {
+                        model
+                    }
                 }
+
+                val fNumber = exif.getAttribute(ExifInterface.TAG_F_NUMBER)?.toDoubleOrNull()
+                val shutter = formatExposureTime(exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME))
+                val iso = exif.getAttribute(ExifInterface.TAG_PHOTOGRAPHIC_SENSITIVITY)
+                    ?: exif.getAttribute("ISOSpeedRatings")
+                val focal = exif.getAttributeDouble(ExifInterface.TAG_FOCAL_LENGTH, -1.0)
+
+                val camParams = buildList {
+                    if (focal > 0.0) add(String.format(Locale.US, "%.0fmm", focal))
+                    if (fNumber != null && fNumber > 0.0) add(String.format(Locale.US, "f/%.1f", fNumber))
+                    if (!shutter.isNullOrBlank()) add(shutter)
+                    if (!iso.isNullOrBlank()) add("ISO $iso")
+                }
+                if (camParams.isNotEmpty()) {
+                    exposureSummary = camParams.joinToString(" · ")
+                }
+
+                widthPx = exif.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, 0)
+                heightPx = exif.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, 0)
             }
         } catch (_: Exception) {
         }
 
-        if (dateText == null) {
-            val formatter = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
-            if (uri.scheme == "file") {
-                val lastMod = uri.path?.let { File(it).lastModified() } ?: 0L
-                if (lastMod > 0L) {
-                    dateText = formatter.format(Date(lastMod))
+        if (uri.scheme == "file") {
+            uri.path?.let { path ->
+                val f = File(path)
+                fileName = f.name
+                sizeBytes = f.length()
+                folderText = f.parentFile?.name
+                if (dateText == null && f.lastModified() > 0L) {
+                    val d = Date(f.lastModified())
+                    dateText = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(d)
+                    dateTimeFull = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.getDefault()).format(d)
                 }
-            } else {
-                try {
-                    context.contentResolver.query(
-                        uri,
-                        arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_MODIFIED),
-                        null,
-                        null,
-                        null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val takenIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
-                            val modIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED)
+            }
+        } else {
+            try {
+                val cols = mutableListOf(
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.SIZE,
+                    MediaStore.Images.Media.WIDTH,
+                    MediaStore.Images.Media.HEIGHT,
+                    MediaStore.Images.Media.DATE_TAKEN,
+                    MediaStore.Images.Media.DATE_MODIFIED
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    cols.add(MediaStore.Images.Media.RELATIVE_PATH)
+                }
+                context.contentResolver.query(
+                    uri,
+                    cols.toTypedArray(),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(MediaStore.Images.Media.DISPLAY_NAME)
+                        val sizeIdx = cursor.getColumnIndex(MediaStore.Images.Media.SIZE)
+                        val wIdx = cursor.getColumnIndex(MediaStore.Images.Media.WIDTH)
+                        val hIdx = cursor.getColumnIndex(MediaStore.Images.Media.HEIGHT)
+                        val takenIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
+                        val modIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED)
+
+                        if (nameIdx >= 0) fileName = cursor.getString(nameIdx)
+                        if (sizeIdx >= 0) sizeBytes = cursor.getLong(sizeIdx)
+                        if (widthPx <= 0 && wIdx >= 0) widthPx = cursor.getInt(wIdx)
+                        if (heightPx <= 0 && hIdx >= 0) heightPx = cursor.getInt(hIdx)
+
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            val relIdx = cursor.getColumnIndex(MediaStore.Images.Media.RELATIVE_PATH)
+                            if (relIdx >= 0) {
+                                folderText = cursor.getString(relIdx)?.trimEnd('/')
+                            }
+                        }
+
+                        if (dateText == null) {
                             val takenMillis = if (takenIdx >= 0) cursor.getLong(takenIdx) else 0L
                             val modSec = if (modIdx >= 0) cursor.getLong(modIdx) else 0L
                             val finalMillis = when {
@@ -196,15 +293,43 @@ object MediaRepository {
                                 else -> 0L
                             }
                             if (finalMillis > 0L) {
-                                dateText = formatter.format(Date(finalMillis))
+                                val d = Date(finalMillis)
+                                dateText = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault()).format(d)
+                                dateTimeFull = SimpleDateFormat("yyyy.MM.dd HH:mm", Locale.getDefault()).format(d)
                             }
                         }
                     }
-                } catch (_: Exception) {
                 }
+            } catch (_: Exception) {
             }
         }
 
-        return PhotoMetadata(dateText = dateText, cameraModel = cameraModel)
+        if (widthPx <= 0 || heightPx <= 0) {
+            try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    android.graphics.BitmapFactory.decodeStream(input, null, opts)
+                    if (opts.outWidth > 0 && opts.outHeight > 0) {
+                        widthPx = opts.outWidth
+                        heightPx = opts.outHeight
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        val resolutionText = if (widthPx > 0 && heightPx > 0) "${widthPx} × ${heightPx}" else null
+        val fileSizeText = formatByteSize(sizeBytes).takeIf { it.isNotEmpty() }
+
+        return PhotoMetadata(
+            fileName = fileName ?: uri.lastPathSegment,
+            dateText = dateText,
+            dateTimeFull = dateTimeFull ?: dateText,
+            cameraModel = cameraModel,
+            exposureSummary = exposureSummary,
+            resolutionText = resolutionText,
+            fileSizeText = fileSizeText,
+            folderText = folderText
+        )
     }
 }

@@ -234,8 +234,13 @@ fun SlideshowViewer(
 
     val (batteryLevel, isCharging) = rememberBatteryStatus()
     val currentDateTime = rememberCurrentDateTimeString()
-    val photoMetadata by produceState<PhotoMetadata?>(initialValue = null, key1 = currentUri, key2 = showPhotoInfo) {
-        value = if (showPhotoInfo) {
+    val shouldShowPhotoDetails = showPhotoInfo && !isSlideshowRunning
+    val photoMetadata by produceState<PhotoMetadata?>(
+        initialValue = null,
+        key1 = currentUri,
+        key2 = shouldShowPhotoDetails
+    ) {
+        value = if (shouldShowPhotoDetails) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 MediaRepository.loadPhotoMetadata(context, currentUri)
             }
@@ -442,31 +447,76 @@ fun SlideshowViewer(
                 }
 
 
-                if (showPhotoInfo) {
-                    val infoLabel = remember(photoMetadata) {
-                        val datePart = photoMetadata?.dateText
-                        val modelPart = photoMetadata?.cameraModel
-                        listOfNotNull(datePart, modelPart)
-                            .filter { it.isNotBlank() }
-                            .joinToString(" · ")
-                    }
-                    if (infoLabel.isNotEmpty()) {
-                        Surface(
-                            color = albumVisuals.overlayBadgeBg,
-                            border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .navigationBarsPadding()
-                                .padding(start = 16.dp, bottom = 62.dp)
+                if (shouldShowPhotoDetails && photoMetadata != null) {
+                    val meta = photoMetadata!!
+                    val specLine = listOfNotNull(meta.resolutionText, meta.fileSizeText)
+                        .filter { it.isNotBlank() }
+                        .joinToString("  •  ")
+                    val cameraLine = listOfNotNull(meta.cameraModel, meta.exposureSummary)
+                        .filter { it.isNotBlank() }
+                        .joinToString("  •  ")
+
+                    Surface(
+                        color = albumVisuals.overlayBadgeBg.copy(alpha = 0.88f),
+                        border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) {
+                            BorderStroke(1.dp, albumVisuals.overlayBadgeBorder)
+                        } else {
+                            BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .navigationBarsPadding()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 66.dp)
+                            .widthIn(max = 360.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text(
-                                text = "📷 $infoLabel",
-                                color = albumVisuals.overlayBadgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
+                            meta.fileName?.takeIf { it.isNotBlank() }?.let { name ->
+                                Text(
+                                    text = "📄 $name",
+                                    color = albumVisuals.overlayBadgeText,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+                            meta.dateTimeFull?.takeIf { it.isNotBlank() }?.let { dt ->
+                                Text(
+                                    text = "🕒 $dt",
+                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            }
+                            if (specLine.isNotEmpty()) {
+                                Text(
+                                    text = "📐 $specLine",
+                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            }
+                            if (cameraLine.isNotEmpty()) {
+                                Text(
+                                    text = "📷 $cameraLine",
+                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
+                            meta.folderText?.takeIf { it.isNotBlank() }?.let { folder ->
+                                Text(
+                                    text = "📁 $folder",
+                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.78f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
