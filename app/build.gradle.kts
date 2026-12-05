@@ -204,3 +204,26 @@ val packagePlayPrebuiltSymbols = tasks.register<PackagePrebuiltNativeSymbolsTask
 tasks.matching { it.name == "extractPlayReleaseNativeDebugMetadata" }.configureEach {
     finalizedBy(packagePlayPrebuiltSymbols)
 }
+
+
+tasks.matching { it.name == "packagePlayReleaseBundle" }.configureEach {
+    doLast {
+        val aabFile = file("${layout.buildDirectory.get().asFile}/outputs/bundle/playRelease/app-play-release.aab")
+        val symRoot = file("${layout.buildDirectory.get().asFile}/intermediates/prebuilt_native_syms/playRelease")
+        if (aabFile.exists() && symRoot.exists()) {
+            val metaRoot = file("${layout.buildDirectory.get().asFile}/tmp/aab_meta_inject")
+            metaRoot.deleteRecursively()
+            val targetDir = File(metaRoot, "BUNDLE-METADATA/com.android.tools.build.debugsymbols")
+            targetDir.mkdirs()
+            symRoot.copyRecursively(targetDir, overwrite = true)
+            val pb = ProcessBuilder("zip", "-r", "-q", aabFile.absolutePath, "BUNDLE-METADATA")
+                .directory(metaRoot)
+                .redirectErrorStream(true)
+            val proc = pb.start()
+            val out = proc.inputStream.bufferedReader().readText()
+            if (proc.waitFor() != 0) {
+                throw GradleException("Failed to inject debugsymbols into AAB: $out")
+            }
+        }
+    }
+}
