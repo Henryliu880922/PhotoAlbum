@@ -20,15 +20,16 @@
 * **繁體中文／英文切換**：支援中英文介面，在設定裡點一下就能即時切換。
 * **一鍵檢查更新**：不用手動重抓安裝檔，在 App 設定裡就能直接檢查並更新到最新版。
 
+- **照片拍攝資訊顯示**：純本機讀取 EXIF 拍攝日期與相機型號（無 EXIF 時自動以檔案日期備援），於全螢幕輪播左下角顯示並支援 OLED 防烙印微移，可於設定中自由開關。
+- **充電自動啟動輪播**：整合 Android 系統「螢幕保護程式（Daydream）」與 App 內「插電自動啟動輪播」開關，接上充電線或放上無線充電座即可自動啟動數位相框。
+
 # 畫面預覽
 
 | 畫面預覽 1 | 畫面預覽 2 | 畫面預覽 3 | 暖木相框主題 |
 | :---: | :---: | :---: | :---: |
 | <img src="screenshots/screenshot_1.png" width="200" alt="畫面預覽 1" /> | <img src="screenshots/screenshot_2.png" width="200" alt="畫面預覽 2" /> | <img src="screenshots/screenshot_3.png" width="200" alt="畫面預覽 3" /> | <img src="screenshots/theme_preview.png" width="200" alt="暖木相框主題" /> |
 
-# 怎麼下載與安裝？
-
-### 最新更新
+# 最新更新
 
 ### v1.2.3 (GitHub) / 1.0.6 (Google Play)
 - **建置與符號表最佳化**：Google Play `1.0.6`（`versionCode = 6`）配置 NDK `30.0.16248370` 與完整原生偵錯符號表；GitHub 版推進至 `v1.2.3`（`versionCode = 20`）。
@@ -39,15 +40,7 @@
   - 整合 Android 系統「螢幕保護程式（Daydream）」，於系統設定選擇《電子相簿》後，插上電源或無線充電座即可自動啟動數位相框。
   - 新增「開啟 App 時插電自動輪播」開關，接上充電線瞬間自動進入全螢幕輪播。
 
-## 方式一：Google Play 封閉測試版（純離線無網路權限）
-1. 先加入 **[PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)**（點擊頁面上的「加入群組」）。
-2. 使用同一個 Google 帳號開啟 **[Google Play 測試人員加入頁面](https://play.google.com/apps/testing/com.henryliu.photoalbum)**，點擊「成為測試人員」後即可直接前往 Google Play 商店下載安裝。
-
-### 方式二：GitHub Releases 版（搶先體驗最新功能）
-1. 點進本頁面的 **[Releases（版本發布）](https://github.com/Henryliu880922/PhotoAlbum/releases)**。
-2. 下載最新版本的 `.apk` 檔案（例如 `PhotoAlbum-v1.2.1.apk`）。
-3. 在手機或平板上點擊安裝（若系統提示，請允許「安裝未知應用程式」）。
-4. 以後有新版本時，直接打開 App 的 **設定 > 關於與更新** 就能線上更新，原本的設定都會保留。
+# 怎麼下載與安裝？
 
 # 預計上架時程 (Roadmap)
 
