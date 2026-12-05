@@ -131,3 +131,31 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
+
+// 自動為預編譯原生函式庫（如 libandroidx.graphics.path.so）產生偵錯符號並包入 Play AAB
+tasks.matching { it.name == "extractPlayReleaseNativeDebugMetadata" }.configureEach {
+    doLast {
+        val ndkDir = android.ndkDirectory
+        val objcopy = ndkDir.walkTopDown().firstOrNull { it.name == "llvm-objcopy" || it.name == "llvm-objcopy.exe" }
+        val mergedLibsDir = layout.buildDirectory.dir("intermediates/merged_native_libs/playRelease/mergePlayReleaseNativeLibs/out/lib").get().asFile
+        val symOutDir = layout.buildDirectory.dir("outputs/native-debug-symbols/playRelease").get().asFile
+        if (objcopy != null && mergedLibsDir.exists()) {
+            val tempDir = layout.buildDirectory.dir("intermediates/auto_debug_symbols/playRelease").get().asFile
+            tempDir.deleteRecursively()
+            mergedLibsDir.walkTopDown().filter { it.isFile && it.extension == "so" }.forEach { soFile ->
+                val rel = soFile.relativeTo(mergedLibsDir).parentFile
+                val targetDir = File(tempDir, rel.path)
+                targetDir.mkdirs()
+                val symFile = File(targetDir, "${soFile.name}.sym")
+                exec {
+                    commandLine(objcopy.absolutePath, "--only-keep-debug", soFile.absolutePath, symFile.absolutePath)
+                }
+            }
+            symOutDir.mkdirs()
+            val outZip = File(symOutDir, "native-debug-symbols.zip")
+            ant.withGroovyBuilder {
+                "zip"("destfile" to outZip.absolutePath, "basedir" to tempDir.absolutePath)
+            }
+        }
+    }
+}
