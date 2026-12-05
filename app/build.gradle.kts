@@ -206,24 +206,41 @@ tasks.matching { it.name == "extractPlayReleaseNativeDebugMetadata" }.configureE
 }
 
 
-tasks.matching { it.name == "packagePlayReleaseBundle" }.configureEach {
+val playAabOutput = layout.buildDirectory.file("outputs/bundle/playRelease/app-play-release.aab")
+val playSymZipFile = layout.buildDirectory.file("outputs/native-debug-symbols/playRelease/native-debug-symbols.zip")
+val playMetaTmpDir = layout.buildDirectory.dir("tmp/aab_meta_inject")
+
+tasks.matching { it.name == "bundlePlayRelease" }.configureEach {
+    dependsOn(tasks.matching { it.name.contains("PlayRelease") && (it.name.contains("DebugSymbols", ignoreCase = true) || it.name.contains("NativeSymbols", ignoreCase = true) || it.name.contains("NativeDebug", ignoreCase = true)) })
+    val aabProvider = playAabOutput
+    val symZipProvider = playSymZipFile
+    val tmpProvider = playMetaTmpDir
     doLast {
-        val aabFile = file("${layout.buildDirectory.get().asFile}/outputs/bundle/playRelease/app-play-release.aab")
-        val symRoot = file("${layout.buildDirectory.get().asFile}/intermediates/prebuilt_native_syms/playRelease")
-        if (aabFile.exists() && symRoot.exists()) {
-            val metaRoot = file("${layout.buildDirectory.get().asFile}/tmp/aab_meta_inject")
-            metaRoot.deleteRecursively()
-            val targetDir = File(metaRoot, "BUNDLE-METADATA/com.android.tools.build.debugsymbols")
-            targetDir.mkdirs()
-            symRoot.copyRecursively(targetDir, overwrite = true)
-            val pb = ProcessBuilder("zip", "-r", "-q", aabFile.absolutePath, "BUNDLE-METADATA")
-                .directory(metaRoot)
-                .redirectErrorStream(true)
-            val proc = pb.start()
-            val out = proc.inputStream.bufferedReader().readText()
-            if (proc.waitFor() != 0) {
-                throw GradleException("Failed to inject debugsymbols into AAB: $out")
-            }
+        val aabFile = aabProvider.get().asFile
+        val symZip = symZipProvider.get().asFile
+        if (!aabFile.exists()) throw GradleException("AAB not found: ${aabFile.absolutePath}")
+        if (!symZip.exists()) throw GradleException("Native debug symbols zip not found: ${symZip.absolutePath}")
+
+        val metaRoot = tmpProvider.get().asFile
+        metaRoot.deleteRecursively()
+        val targetDir = File(metaRoot, "BUNDLE-METADATA/com.android.tools.build.debugsymbols")
+        targetDir.mkdirs()
+
+        val unzipProc = ProcessBuilder("unzip", "-q", symZip.absolutePath, "-d", targetDir.absolutePath)
+            .redirectErrorStream(true)
+            .start()
+        val unzipOut = unzipProc.inputStream.bufferedReader().readText()
+        if (unzipProc.waitFor() != 0) {
+            throw GradleException("Failed to unzip debugsymbols: $unzipOut")
+        }
+
+        val zipProc = ProcessBuilder("zip", "-r", "-q", aabFile.absolutePath, "BUNDLE-METADATA")
+            .directory(metaRoot)
+            .redirectErrorStream(true)
+            .start()
+        val zipOut = zipProc.inputStream.bufferedReader().readText()
+        if (zipProc.waitFor() != 0) {
+            throw GradleException("Failed to inject debugsymbols into AAB: $zipOut")
         }
     }
 }

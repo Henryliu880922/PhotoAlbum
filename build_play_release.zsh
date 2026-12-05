@@ -69,3 +69,22 @@ echo "=== 4. 備份完成與檔案資訊 ==="
 ls -lh "$AAB_DEST" "$SYM_DEST"
 echo "AAB SHA256: $(shasum -a 256 "$AAB_DEST" | awk '{print $1}')"
 echo "SYM SHA256: $(shasum -a 256 "$SYM_DEST" | awk '{print $1}')"
+
+echo ""
+echo "=== 3. 最終產出 AAB 內部偵錯符號實體驗證 ==="
+FINAL_AAB="${BACKUP_DIR}/app-play-release-v${VERSION_NAME}.aab"
+if [[ ! -f "$FINAL_AAB" ]]; then
+  echo "\033[1;31m❌ 錯誤：找不到最終備份 AAB：$FINAL_AAB\033[0m"
+  exit 1
+fi
+
+EMBEDDED_LIST=$(unzip -l "$FINAL_AAB" | grep 'BUNDLE-METADATA/com\.android\.tools\.build\.debugsymbols/.*\.sym$' || true)
+EMBEDDED_COUNT=$(printf "%s\n" "$EMBEDDED_LIST" | grep -c '\.sym$' || true)
+
+if [[ "$EMBEDDED_COUNT" -lt 4 ]]; then
+  echo "\033[1;31m❌ 驗證失敗：最終 AAB 內僅找到 ${EMBEDDED_COUNT} 個 .sym 檔（預期 4 個）\033[0m"
+  exit 1
+fi
+
+echo "\033[1;32m✅ 驗證成功：最終 AAB 已包含以下 ${EMBEDDED_COUNT} 個原生偵錯符號檔：\033[0m"
+printf "\033[0;32m%s\033[0m\n" "$EMBEDDED_LIST"
