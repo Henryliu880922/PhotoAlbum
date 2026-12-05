@@ -51,8 +51,32 @@ with zipfile.ZipFile(raw_aab, "r") as zin:
                 zbase.writestr(arcname, zin.read(item.filename))
 PY
 
-unzip -q "$SYM_SRC" -d "$WORK_DIR/syms"
+# 1. 保留 AGP 原本寫入 RAW_AAB 的所有 BUNDLE-METADATA（包含 R8 proguard.map 去模糊化檔案）
+python3 - "$RAW_AAB" "$WORK_DIR/orig_meta" <<'PY_META'
+import sys, zipfile
+from pathlib import Path
+
+raw_aab = Path(sys.argv[1])
+out_dir = Path(sys.argv[2])
+with zipfile.ZipFile(raw_aab, "r") as zin:
+    for item in zin.infolist():
+        if item.filename.startswith("BUNDLE-METADATA/") and not item.is_dir():
+            rel = item.filename[len("BUNDLE-METADATA/"):]
+            dst = out_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(zin.read(item.filename))
+PY_META
+
 META_ARGS=()
+if [[ -d "$WORK_DIR/orig_meta" ]]; then
+  while IFS= read -r -d '' meta_file; do
+    rel_path="${meta_file#$WORK_DIR/orig_meta/}"
+    META_ARGS+=(--metadata-file="${rel_path}:${meta_file}")
+  done < <(find "$WORK_DIR/orig_meta" -type f -print0)
+fi
+
+# 2. 補入 4 架構原生偵錯符號 (.sym)
+unzip -q "$SYM_SRC" -d "$WORK_DIR/syms"
 for sym_file in "$WORK_DIR"/syms/*/*.sym; do
   abi=$(basename "$(dirname "$sym_file")")
   fname=$(basename "$sym_file")
