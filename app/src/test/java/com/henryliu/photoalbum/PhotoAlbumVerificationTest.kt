@@ -76,7 +76,7 @@ class PhotoAlbumVerificationTest {
         val content = gradleFile.readText(Charsets.UTF_8)
         assertTrue(content.contains("versionCode = 20"))
         assertTrue(content.contains("versionName = \"1.2.3\""))
-        assertTrue(content.contains("versionCode = 6"))
+        assertTrue(content.contains("versionCode = 7"))
         assertTrue(content.contains("versionName = \"1.0.6\""))
     }
 }
