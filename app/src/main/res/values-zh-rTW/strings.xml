@@ -99,5 +99,15 @@
     <string name="welcome_guide_confirm">開始使用</string>
     <string name="view_welcome_guide_btn">查看使用說明</string>
 
+
+    <!-- 照片資訊與充電輪播 -->
+    <string name="show_photo_info_title">輪播時顯示照片拍攝資訊</string>
+    <string name="show_photo_info_desc">於畫面左下角顯示照片拍攝日期與相機型號（純本機 EXIF 讀取）</string>
+    <string name="section_charging_slideshow">充電自動啟動輪播</string>
+    <string name="auto_start_on_charge_title">開啟 App 時插電自動輪播</string>
+    <string name="auto_start_on_charge_desc">在主畫面接上充電線或無線充電座時自動進入全螢幕輪播</string>
+    <string name="open_system_screensaver_btn">前往系統「螢幕保護程式」設定</string>
+    <string name="system_screensaver_hint">在系統螢幕保護程式選擇《電子相簿》，手機鎖定充電時即可自動啟動數位相框</string>
+
 </resources>
 

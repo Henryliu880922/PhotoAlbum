@@ -164,7 +164,8 @@ fun SlideshowViewer(
     onChangeIndex: (Int) -> Unit,
     onExitViewer: () -> Unit,
     isNightSleepActive: Boolean = false,
-    showNightSleepClock: Boolean = true
+    showNightSleepClock: Boolean = true,
+    showPhotoInfo: Boolean = true
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -233,6 +234,15 @@ fun SlideshowViewer(
 
     val (batteryLevel, isCharging) = rememberBatteryStatus()
     val currentDateTime = rememberCurrentDateTimeString()
+    val photoMetadata by produceState<PhotoMetadata?>(initialValue = null, key1 = currentUri, key2 = showPhotoInfo) {
+        value = if (showPhotoInfo) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                MediaRepository.loadPhotoMetadata(context, currentUri)
+            }
+        } else {
+            null
+        }
+    }
 
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
@@ -429,6 +439,36 @@ fun SlideshowViewer(
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
+                }
+
+
+                if (showPhotoInfo) {
+                    val infoLabel = remember(photoMetadata) {
+                        val datePart = photoMetadata?.dateText
+                        val modelPart = photoMetadata?.cameraModel
+                        listOfNotNull(datePart, modelPart)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                    }
+                    if (infoLabel.isNotEmpty()) {
+                        Surface(
+                            color = albumVisuals.overlayBadgeBg,
+                            border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .navigationBarsPadding()
+                                .padding(start = 16.dp, bottom = 62.dp)
+                        ) {
+                            Text(
+                                text = "📷 $infoLabel",
+                                color = albumVisuals.overlayBadgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
 
                 Surface(

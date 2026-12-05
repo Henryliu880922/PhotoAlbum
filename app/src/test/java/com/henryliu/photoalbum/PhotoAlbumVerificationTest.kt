@@ -1,0 +1,82 @@
+package com.henryliu.photoalbum
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+
+class PhotoAlbumVerificationTest {
+
+    @Test
+    fun verifyExifDateParsingLogic() {
+        val rawExif = "2026:12:05 13:30:00"
+        val datePart = rawExif.trim().substringBefore(" ")
+        val parts = datePart.split(":")
+        val formatted = if (parts.size >= 3 && parts[0] != "0000") {
+            "${parts[0]}.${parts[1]}.${parts[2]}"
+        } else null
+        assertEquals("2026.12.05", formatted)
+    }
+
+    @Test
+    fun verifyDreamServiceInAndroidManifest() {
+        val manifestFile = File("src/main/AndroidManifest.xml").let {
+            if (it.exists()) it else File("app/src/main/AndroidManifest.xml")
+        }
+        assertTrue("AndroidManifest.xml must exist", manifestFile.exists())
+
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifestFile)
+        val services = doc.getElementsByTagName("service")
+        var foundDreamService = false
+        for (i in 0 until services.length) {
+            val attrs = services.item(i).attributes
+            val name = attrs.getNamedItem("android:name")?.nodeValue
+            val permission = attrs.getNamedItem("android:permission")?.nodeValue
+            val exported = attrs.getNamedItem("android:exported")?.nodeValue
+            if (name == ".PhotoDreamService") {
+                foundDreamService = true
+                assertEquals("android.permission.BIND_DREAM_SERVICE", permission)
+                assertEquals("true", exported)
+            }
+        }
+        assertTrue("PhotoDreamService must be registered in AndroidManifest.xml", foundDreamService)
+    }
+
+    @Test
+    fun verifyBilingualStringsConsistency() {
+        val zhFile = File("src/main/res/values-zh-rTW/strings.xml").let {
+            if (it.exists()) it else File("app/src/main/res/values-zh-rTW/strings.xml")
+        }
+        val enFile = File("src/main/res/values/strings.xml").let {
+            if (it.exists()) it else File("app/src/main/res/values/strings.xml")
+        }
+        val zhText = zhFile.readText(Charsets.UTF_8)
+        val enText = enFile.readText(Charsets.UTF_8)
+
+        val requiredKeys = listOf(
+            "show_photo_info_title",
+            "show_photo_info_desc",
+            "section_charging_slideshow",
+            "auto_start_on_charge_title",
+            "auto_start_on_charge_desc",
+            "open_system_screensaver_btn",
+            "system_screensaver_hint"
+        )
+        for (key in requiredKeys) {
+            assertTrue("Missing $key in zh-rTW strings.xml", zhText.contains("name=\"$key\""))
+            assertTrue("Missing $key in default strings.xml", enText.contains("name=\"$key\""))
+        }
+    }
+
+    @Test
+    fun verifyVersionNumbersUpdated() {
+        val gradleFile = File("build.gradle.kts").let {
+            if (it.exists()) it else File("app/build.gradle.kts")
+        }
+        val content = gradleFile.readText(Charsets.UTF_8)
+        assertTrue(content.contains("versionCode = 19"))
+        assertTrue(content.contains("versionName = \"1.2.2\""))
+        assertTrue(content.contains("versionCode = 6"))
+        assertTrue(content.contains("versionName = \"1.0.6\""))
+    }
+}

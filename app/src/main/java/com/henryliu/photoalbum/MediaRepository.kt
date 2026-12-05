@@ -6,7 +6,16 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import androidx.exifinterface.media.ExifInterface
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class PhotoMetadata(
+    val dateText: String? = null,
+    val cameraModel: String? = null
+)
 
 object MediaRepository {
 
@@ -133,5 +142,69 @@ object MediaRepository {
             }
         }
         return imageList
+    }
+
+    fun loadPhotoMetadata(context: Context, uri: Uri): PhotoMetadata {
+        var dateText: String? = null
+        var cameraModel: String? = null
+
+        try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val exif = ExifInterface(input)
+                val rawDate = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+                    ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
+                if (!rawDate.isNullOrBlank()) {
+                    // EXIF 格式通常為 "yyyy:MM:dd HH:mm:ss"
+                    val datePart = rawDate.trim().substringBefore(" ")
+                    val parts = datePart.split(":")
+                    if (parts.size >= 3 && parts[0] != "0000") {
+                        dateText = "${parts[0]}.${parts[1]}.${parts[2]}"
+                    }
+                }
+                val model = exif.getAttribute(ExifInterface.TAG_MODEL)?.trim()
+                if (!model.isNullOrBlank()) {
+                    cameraModel = model
+                }
+            }
+        } catch (_: Exception) {
+        }
+
+        if (dateText == null) {
+            val formatter = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
+            if (uri.scheme == "file") {
+                val lastMod = uri.path?.let { File(it).lastModified() } ?: 0L
+                if (lastMod > 0L) {
+                    dateText = formatter.format(Date(lastMod))
+                }
+            } else {
+                try {
+                    context.contentResolver.query(
+                        uri,
+                        arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.Images.Media.DATE_MODIFIED),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val takenIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
+                            val modIdx = cursor.getColumnIndex(MediaStore.Images.Media.DATE_MODIFIED)
+                            val takenMillis = if (takenIdx >= 0) cursor.getLong(takenIdx) else 0L
+                            val modSec = if (modIdx >= 0) cursor.getLong(modIdx) else 0L
+                            val finalMillis = when {
+                                takenMillis > 0L -> takenMillis
+                                modSec > 0L -> modSec * 1000L
+                                else -> 0L
+                            }
+                            if (finalMillis > 0L) {
+                                dateText = formatter.format(Date(finalMillis))
+                            }
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        return PhotoMetadata(dateText = dateText, cameraModel = cameraModel)
     }
 }

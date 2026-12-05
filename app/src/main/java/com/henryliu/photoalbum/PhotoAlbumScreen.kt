@@ -113,13 +113,13 @@ private fun collectAllWatchableDirs(): List<File> {
     return dirs
 }
 
-private data class DirectMediaSnapshot(
+internal data class DirectMediaSnapshot(
     val uris: List<Uri>,
     val folders: List<String>,
     val filePaths: List<String>
 )
 
-private fun scanDirectMediaSnapshot(
+internal fun scanDirectMediaSnapshot(
     sortNewestFirst: Boolean,
     selectedFolder: String?,
     hiddenFolders: Set<String> = emptySet()
@@ -284,6 +284,8 @@ fun PhotoAlbumApp() {
         }
         var slideshowSeconds by remember { mutableIntStateOf(prefs.getInt("slideshow_seconds", 5)) }
         var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", true)) }
+        var showPhotoInfo by remember { mutableStateOf(prefs.getBoolean("show_photo_info", true)) }
+        var autoStartOnCharge by remember { mutableStateOf(prefs.getBoolean("auto_start_on_charge", false)) }
         var nightSleepEnabled by remember { mutableStateOf(prefs.getBoolean("night_sleep_enabled", false)) }
         var nightSleepStartHour by remember { mutableIntStateOf(prefs.getInt("night_sleep_start_hour", 23)) }
         var nightSleepStartMinute by remember { mutableIntStateOf(prefs.getInt("night_sleep_start_minute", 0)) }
@@ -357,6 +359,19 @@ fun PhotoAlbumApp() {
                 onDispose {
                     window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
+            }
+
+
+            val (_, isDeviceCharging) = rememberBatteryStatus()
+            var wasCharging by remember { mutableStateOf(isDeviceCharging) }
+            LaunchedEffect(isDeviceCharging, autoStartOnCharge, photoUris.size) {
+                if (autoStartOnCharge && isDeviceCharging && !wasCharging && viewerIndex == null && photoUris.isNotEmpty()) {
+                    val resumeIdx = savedLastIndex.coerceIn(0, photoUris.lastIndex)
+                    updateViewerIndex(resumeIdx)
+                    isSlideshowRunning = true
+                    showViewerOverlay = true
+                }
+                wasCharging = isDeviceCharging
             }
 
             LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, photoUris.size, isNightSleepActive) {
@@ -1018,6 +1033,87 @@ fun PhotoAlbumApp() {
                                 )
                             }
 
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.show_photo_info_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.show_photo_info_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = showPhotoInfo,
+                                    onCheckedChange = {
+                                        showPhotoInfo = it
+                                        saveBoolean("show_photo_info", it)
+                                    }
+                                )
+                            }
+
+                            HorizontalDivider()
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = stringResource(R.string.section_charging_slideshow),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.auto_start_on_charge_title),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.auto_start_on_charge_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = autoStartOnCharge,
+                                        onCheckedChange = {
+                                            autoStartOnCharge = it
+                                            saveBoolean("auto_start_on_charge", it)
+                                        }
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val dreamIntent = Intent(Settings.ACTION_DREAM_SETTINGS)
+                                        val fallbackIntent = Intent(Settings.ACTION_DISPLAY_SETTINGS)
+                                        try {
+                                            context.startActivity(dreamIntent)
+                                        } catch (_: Exception) {
+                                            try {
+                                                context.startActivity(fallbackIntent)
+                                            } catch (_: Exception) {
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.open_system_screensaver_btn))
+                                }
+                                Text(
+                                    text = stringResource(R.string.system_screensaver_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+
                             HorizontalDivider()
 
                             Row(
@@ -1338,6 +1434,8 @@ fun PhotoAlbumApp() {
                                     selectedFolder = null
                                     slideshowSeconds = 5
                                     keepScreenOn = true
+                                    showPhotoInfo = true
+                                    autoStartOnCharge = false
                                     nightSleepEnabled = false
                                     nightSleepStartHour = 23
                                     nightSleepStartMinute = 0
@@ -1606,7 +1704,8 @@ fun PhotoAlbumApp() {
                                 viewerIndex = null
                             },
                             isNightSleepActive = isNightSleepActive,
-                            showNightSleepClock = nightSleepShowClock
+                            showNightSleepClock = nightSleepShowClock,
+                            showPhotoInfo = showPhotoInfo
                         )
                     }
                 }

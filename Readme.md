@@ -28,7 +28,13 @@
 
 # 怎麼下載與安裝？
 
-### 方式一：Google Play 封閉測試版（純離線無網路權限）
+### 最新更新 (v1.2.2 / Google Play 1.0.6)
+
+- **輪播時顯示照片拍攝資訊**：純本機讀取 EXIF 拍攝日期與相機型號（支援 MediaStore / 檔案修改時間備援與 OLED 防烙印微移），可於設定開關顯示。
+- **充電自動啟動輪播**：整合 Android 系統螢幕保護程式（`DreamService`），並新增 App 內「插電自動啟動輪播」開關與系統設定快捷按鈕。
+- **雙軌版本同步**：GitHub 版推進至 `v1.2.2`（`versionCode = 19`），Google Play 封閉測試版推進至 `1.0.6`（`versionCode = 6`）。
+
+## 方式一：Google Play 封閉測試版（純離線無網路權限）
 1. 先加入 **[PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)**（點擊頁面上的「加入群組」）。
 2. 使用同一個 Google 帳號開啟 **[Google Play 測試人員加入頁面](https://play.google.com/apps/testing/com.henryliu.photoalbum)**，點擊「成為測試人員」後即可直接前往 Google Play 商店下載安裝。
 

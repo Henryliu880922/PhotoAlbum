@@ -99,4 +99,14 @@
     <string name="welcome_guide_confirm">Get Started</string>
     <string name="view_welcome_guide_btn">View User Guide</string>
 
+
+    <!-- Photo Info & Charging Slideshow -->
+    <string name="show_photo_info_title">Show Photo Capture Info</string>
+    <string name="show_photo_info_desc">Display capture date &amp; camera model in bottom-left corner (local EXIF)</string>
+    <string name="section_charging_slideshow">Charging Auto-Slideshow</string>
+    <string name="auto_start_on_charge_title">Auto-Start Slideshow When Plugged In</string>
+    <string name="auto_start_on_charge_desc">Automatically launch full-screen slideshow when charger connects in app</string>
+    <string name="open_system_screensaver_btn">Open System Screen Saver Settings</string>
+    <string name="system_screensaver_hint">Select PhotoAlbum as your system Screen Saver to auto-launch while charging</string>
+
 </resources>
