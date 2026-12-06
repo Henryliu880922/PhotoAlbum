@@ -29,6 +29,15 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import android.app.Activity
@@ -165,7 +174,8 @@ fun SlideshowViewer(
     onExitViewer: () -> Unit,
     isNightSleepActive: Boolean = false,
     showNightSleepClock: Boolean = true,
-    showPhotoInfo: Boolean = true
+    showPhotoInfo: Boolean = true,
+    onZoomStateChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -234,7 +244,27 @@ fun SlideshowViewer(
 
     val (batteryLevel, isCharging) = rememberBatteryStatus()
     val currentDateTime = rememberCurrentDateTimeString()
-    val shouldShowPhotoDetails = showPhotoInfo && !isSlideshowRunning
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var userScale by remember(currentIndex) { mutableFloatStateOf(1f) }
+    var userOffset by remember(currentIndex) { mutableStateOf(Offset.Zero) }
+    val isZoomed = userScale > 1.01f
+
+    val latestOnZoomStateChanged by rememberUpdatedState(onZoomStateChanged)
+    LaunchedEffect(isZoomed) {
+        latestOnZoomStateChanged(isZoomed)
+    }
+
+    fun clampZoomOffset(raw: Offset, scale: Float): Offset {
+        if (scale <= 1.01f || containerSize.width == 0 || containerSize.height == 0) return Offset.Zero
+        val maxX = (containerSize.width * (scale - 1f)) / 2f
+        val maxY = (containerSize.height * (scale - 1f)) / 2f
+        return Offset(
+            x = raw.x.coerceIn(-maxX, maxX),
+            y = raw.y.coerceIn(-maxY, maxY)
+        )
+    }
+
+    val shouldShowPhotoDetails = showPhotoInfo && !isSlideshowRunning && !isZoomed
     val photoMetadata by produceState<PhotoMetadata?>(
         initialValue = null,
         key1 = currentUri,
@@ -309,23 +339,73 @@ fun SlideshowViewer(
             .background(Color.Black)
             .then(frameBorderModifier)
             .clipToBounds()
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {
-                    idleTickCount = 0
-                    onToggleOverlay()
-                },
-                onLongClick = onExitViewer
-            )
-            .pointerInput(photoUris.size) {
-                detectDragGestures(
-                    onDragStart = {
+            .onSizeChanged { containerSize = it }
+            .pointerInput(currentIndex, photoUris.size) {
+                detectTapGestures(
+                    onDoubleTap = { tapOffset ->
                         idleTickCount = 0
-                        dragOffsetX = 0f
-                        dragOffsetY = 0f
+                        if (userScale > 1.01f) {
+                            userScale = 1f
+                            userOffset = Offset.Zero
+                        } else {
+                            val targetScale = 2.5f
+                            val centerX = containerSize.width / 2f
+                            val centerY = containerSize.height / 2f
+                            val rawOffset = Offset(
+                                x = (centerX - tapOffset.x) * (targetScale - 1f),
+                                y = (centerY - tapOffset.y) * (targetScale - 1f)
+                            )
+                            userScale = targetScale
+                            userOffset = clampZoomOffset(rawOffset, targetScale)
+                        }
                     },
-                    onDragEnd = {
+                    onTap = {
+                        idleTickCount = 0
+                        onToggleOverlay()
+                    },
+                    onLongPress = {
+                        onExitViewer()
+                    }
+                )
+            }
+            .pointerInput(currentIndex, photoUris.size) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    idleTickCount = 0
+                    dragOffsetX = 0f
+                    dragOffsetY = 0f
+                    var didPinch = false
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+                        val zoomChange = event.calculateZoom()
+                        val panChange = event.calculatePan()
+
+                        if (pressedCount >= 2 || zoomChange != 1f) {
+                            didPinch = true
+                            val newScale = (userScale * zoomChange).coerceIn(1f, 5f)
+                            val newOffset = if (newScale <= 1.01f) {
+                                Offset.Zero
+                            } else {
+                                clampZoomOffset(userOffset + panChange, newScale)
+                            }
+                            userScale = newScale
+                            userOffset = newOffset
+                            event.changes.forEach { it.consume() }
+                        } else if (pressedCount == 1 && panChange != Offset.Zero) {
+                            if (userScale > 1.01f) {
+                                userOffset = clampZoomOffset(userOffset + panChange, userScale)
+                                event.changes.forEach { it.consume() }
+                            } else if (!didPinch) {
+                                dragOffsetX += panChange.x
+                                dragOffsetY += panChange.y
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    } while (event.changes.any { it.pressed })
+
+                    if (!didPinch && userScale <= 1.01f) {
                         val threshold = 80f
                         val total = photoUris.size
                         if (total > 1) {
@@ -339,10 +419,10 @@ fun SlideshowViewer(
                             }
                         }
                     }
-                ) { change, dragAmount ->
-                    change.consume()
-                    dragOffsetX += dragAmount.x
-                    dragOffsetY += dragAmount.y
+                    if (userScale <= 1.01f) {
+                        userScale = 1f
+                        userOffset = Offset.Zero
+                    }
                 }
             },
         contentAlignment = Alignment.Center
@@ -386,9 +466,11 @@ fun SlideshowViewer(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        this.translationX = translationX
+                        val effectiveScale = if (isZoomed) userScale else scale
+                        scaleX = effectiveScale
+                        scaleY = effectiveScale
+                        this.translationX = if (isZoomed) userOffset.x else translationX
+                        this.translationY = if (isZoomed) userOffset.y else 0f
                     }
             )
         }

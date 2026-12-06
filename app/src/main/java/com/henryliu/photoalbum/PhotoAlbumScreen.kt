@@ -1690,6 +1690,7 @@ fun PhotoAlbumApp() {
                 }
 
                 // 全螢幕無縫大圖與輪播檢視層
+                var wasRunningBeforeZoom by remember { mutableStateOf(false) }
                 viewerIndex?.let { currentIndex ->
                     if (photoUris.isNotEmpty() && currentIndex in photoUris.indices) {
                         SlideshowViewer(
@@ -1700,12 +1701,24 @@ fun PhotoAlbumApp() {
                             onToggleOverlay = { showViewerOverlay = !showViewerOverlay },
                             onChangeIndex = { nextIdx -> updateViewerIndex(nextIdx) },
                             onExitViewer = {
+                                wasRunningBeforeZoom = false
                                 isSlideshowRunning = false
                                 viewerIndex = null
                             },
                             isNightSleepActive = isNightSleepActive,
                             showNightSleepClock = nightSleepShowClock,
-                            showPhotoInfo = showPhotoInfo
+                            showPhotoInfo = showPhotoInfo,
+                            onZoomStateChanged = { zoomed ->
+                                if (zoomed) {
+                                    if (isSlideshowRunning) {
+                                        wasRunningBeforeZoom = true
+                                        isSlideshowRunning = false
+                                    }
+                                } else if (wasRunningBeforeZoom) {
+                                    wasRunningBeforeZoom = false
+                                    isSlideshowRunning = true
+                                }
+                            }
                         )
                     }
                 }
