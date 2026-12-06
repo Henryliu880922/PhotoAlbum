@@ -81,37 +81,37 @@ jobs:
           if [ -z "$NOTES" ]; then
             NOTES="版本 ${TAG} 自動建置發布"
           else
-            NOTES=$(python3 -c '
-import os, re
-tag = os.environ["TAG"]
-raw = os.environ["RAW_NOTES"].strip()
-if raw.startswith("## "):
-    print(raw)
-else:
-    added, improved = [], []
-    for line in raw.splitlines():
-        s = line.strip()
-        if not s:
-            continue
-        m_add = re.match(r"^-\s*\*\*新增\*\*\s*(.+)$", s)
-        m_imp = re.match(r"^-\s*\*\*(?:優化|修正|變更)\*\*\s*(.+)$", s)
-        if m_add:
-            added.append(f"- {m_add.group(1)}")
-        elif m_imp:
-            improved.append(f"- {m_imp.group(1)}")
-        else:
-            improved.append(s)
-    out = [f"## 電子相簿 {tag}"]
-    if added:
-        out.append("")
-        out.append("### 新增功能")
-        out.extend(added)
-    if improved:
-        out.append("")
-        out.append("### 優化與修正")
-        out.extend(improved)
-    print("\n".join(out))
-' TAG="$TAG" RAW_NOTES="$NOTES")
+            NOTES=$(TAG="$TAG" RAW_NOTES="$NOTES" python3 -c '
+            import os, re
+            tag = os.environ["TAG"]
+            raw = os.environ["RAW_NOTES"].strip()
+            if raw.startswith("## "):
+                print(raw)
+            else:
+                added, improved = [], []
+                for line in raw.splitlines():
+                    s = line.strip()
+                    if not s:
+                        continue
+                    m_add = re.match(r"^-\s*\*\*新增\*\*\s*(.+)$", s)
+                    m_imp = re.match(r"^-\s*\*\*(?:優化|修正|變更)\*\*\s*(.+)$", s)
+                    if m_add:
+                        added.append(f"- {m_add.group(1)}")
+                    elif m_imp:
+                        improved.append(f"- {m_imp.group(1)}")
+                    else:
+                        improved.append(s)
+                out = [f"## 電子相簿 {tag}"]
+                if added:
+                    out.append("")
+                    out.append("### 新增功能")
+                    out.extend(added)
+                if improved:
+                    out.append("")
+                    out.append("### 優化與修正")
+                    out.extend(improved)
+                print("\n".join(out))
+            ')
           fi
 
           {
