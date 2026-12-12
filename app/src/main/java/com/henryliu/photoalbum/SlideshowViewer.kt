@@ -497,6 +497,7 @@ fun SlideshowViewer(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .statusBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                         .padding(16.dp)
                 ) {
                     Text(
@@ -514,6 +515,7 @@ fun SlideshowViewer(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                         .padding(16.dp)
                 ) {
                     Text(
@@ -549,6 +551,7 @@ fun SlideshowViewer(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                             .padding(start = 16.dp, end = 16.dp, bottom = 66.dp)
                             .widthIn(max = 360.dp)
                     ) {
@@ -610,6 +613,7 @@ fun SlideshowViewer(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                         .padding(bottom = 24.dp)
                 ) {
                     val statusText = if (isSlideshowRunning) {

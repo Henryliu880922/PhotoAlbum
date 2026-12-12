@@ -63,6 +63,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.henryliu.photoalbum.ui.theme.ALL_ALBUM_THEMES
@@ -325,6 +328,19 @@ fun PhotoAlbumApp() {
             var viewerIndex by rememberSaveable { mutableStateOf<Int?>(null) }
             var isSlideshowRunning by rememberSaveable { mutableStateOf(false) }
             var showViewerOverlay by rememberSaveable { mutableStateOf(true) }
+
+            val view = LocalView.current
+            val backgroundColor = MaterialTheme.colorScheme.background
+            val isLightStatusBars = viewerIndex == null && albumVisuals.topBarContainer.luminance() > 0.5f
+            val isLightNavigationBars = viewerIndex == null && backgroundColor.luminance() > 0.5f
+            if (!view.isInEditMode) {
+                SideEffect {
+                    val window = (context as? Activity)?.window ?: return@SideEffect
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = isLightStatusBars
+                    controller.isAppearanceLightNavigationBars = isLightNavigationBars
+                }
+            }
 
             fun updateViewerIndex(newIndex: Int?) {
                 viewerIndex = newIndex
@@ -614,8 +630,12 @@ fun PhotoAlbumApp() {
                     )
             ) {
                 Scaffold(
+                    contentWindowInsets = WindowInsets.safeDrawing,
                     topBar = {
                         TopAppBar(
+                            windowInsets = WindowInsets.safeDrawing.only(
+                                WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                            ),
                             colors = TopAppBarDefaults.topAppBarColors(
                                 containerColor = albumVisuals.topBarContainer,
                                 titleContentColor = albumVisuals.topBarContent,

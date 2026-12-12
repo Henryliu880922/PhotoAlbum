@@ -54,8 +54,12 @@ fun ThemeStoreScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         Scaffold(
+            contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 TopAppBar(
+                    windowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                    ),
                     title = {
                         Text(
                             text = stringResource(R.string.theme_store_title),
@@ -82,6 +86,7 @@ fun ThemeStoreScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                             .padding(horizontal = 20.dp, vertical = 12.dp)
                     ) {
                         Button(
