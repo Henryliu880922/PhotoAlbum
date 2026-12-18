@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
 ![Tech](https://img.shields.io/badge/Built%20with-Kotlin%20%26%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![GitHub Release](https://img.shields.io/github/v/release/Henryliu880922/PhotoAlbum?label=GitHub%20Latest)](https://github.com/Henryliu880922/PhotoAlbum/releases)
-[![Google Play Closed Test](https://img.shields.io/badge/Google%20Play-封閉測試進行中-414141?logo=google-play&logoColor=3DDC84)](https://play.google.com/apps/testing/com.henryliu.photoalbum)
+[![Google Play Closed Test](https://img.shields.io/badge/Google%20Play-%E5%B7%B2%E6%AD%A3%E5%BC%8F%E4%B8%8A%E6%9E%B6-01875F?logo=google-play&logoColor=3DDC84)](https://play.google.com/apps/testing/com.henryliu.photoalbum)
 
 把閒置的 Android 手機或平板，變成好看又實用的桌面數位相框。
 
