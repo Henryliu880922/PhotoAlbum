@@ -31,19 +31,29 @@
 
 # 怎麼下載與安裝？
 
-1. 前往本專案的 [GitHub Releases 頁面](https://github.com/Henryliu880922/PhotoAlbum/releases) 下載最新版的 `PhotoAlbum-v1.2.4.apk`。
-2. 在 Android 手機或平板上點擊安裝檔（若系統提示安全性警告，請允許「安裝未知應用程式」）。
-3. 安裝完成後開啟《電子相簿》，授權相片讀取權限即可開始輪播；日後可在 App「設定」中一鍵檢查並更新版本。
+《電子相簿》已正式上架 Google Play 商店，可透過以下任一方式取得正式版與後續自動更新：
 
-# 預計上架時程 (Roadmap)
+- **手動搜尋**：打開 Google Play 商店，搜尋 **「電子相簿 夜宏」**（開發者：夜宏）即可找到並安裝。
+- **一鍵前往搜尋頁**：
 
-* **2026 年 11 月（已完成）**：完成 LINE 風格「主題小舖」、7 款全套視覺換裝主題（暖木相框、莫蘭迪灰藍、復古底片、純黑劇院等），以及 GitHub 與 Google Play 雙版本架構分離。
-* **2026 年 12 月上旬（預計）**：開通 Google Play 開發者帳號並啟動**封閉測試**（歡迎先加入 [PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test) 卡位，測試開跑時將第一時間通知）。
-* **2026 年 12 月下旬（預計）**：完成為期 14 天的封閉測試驗證後，正式於 **Google Play 商店**上架公開版。
+<a href="https://play.google.com/store/search?q=%E9%9B%BB%E5%AD%90%E7%9B%B8%E7%B0%BF+%E5%A4%9C%E5%AE%8F&c=apps">
+  <img alt="立即下載 Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/zh-tw_badge_web_generic.png" height="72" />
+</a>
 
-> **雙版本說明**：
-> * **GitHub Releases 版**：搶先發布最新功能，並內建一鍵檢查與自動安裝更新功能。
-> * **Google Play 商店版**：功能穩定後同步推出，並遵循 Google Play 商店政策移除外部安裝權限。
+> **版本與安裝說明**
+> - **主要發行管道**：即日起以 **Google Play 正式版**（`v1.0.8` 起）為主要發布管道，後續不再透過 GitHub Releases 提供自動打包的 APK。
+> - **從舊版 GitHub APK 切換**：由於 Google Play 正式版與早期 GitHub Releases 的版號與簽章金鑰不同，若先前已手動安裝過 GitHub APK，建議先解除安裝後再從 Google Play 重新下載，避免簽章衝突。
+
+# 上架歷程與開發規劃 (Roadmap)
+
+- **2026 年 11 月（已完成）**：完成 LINE 風格「主題小舖」、7 款全套視覺換裝主題（暖木相框、莫蘭迪灰藍、復古底片、純黑劇院等），以及 GitHub 與 Google Play 雙版本架構分離。
+- **2026 年 12 月上旬（已完成）**：開通 Google Play 開發者帳號並啟動封閉測試，完成為期 14 天的實機驗證與意見回饋收集。
+- **2026 年 12 月 18 日（已完成）**：通過審查並於 **Google Play 商店**正式公開上架（`v1.0.8`）。
+- **後續規劃**：依封閉測試回饋持續優化體驗，規劃加入充電自動輪播、資料夾隱藏等功能。
+
+> **版本發行說明**：
+> * **Google Play 商店版（主要維護）**：目前為主力發行管道，遵循 Google Play 商店政策並提供自動更新。
+> * **GitHub Releases 版（歷史封存）**：保留早期搶先測試版本紀錄，不再提供後續自動打包 APK。
 
 # 設備需求
 
@@ -136,7 +146,6 @@
 ### v1.1.5
 * **優化** 更新滿版應用程式圖示（App Icon）。
 * **修正** 統一發布版本簽章設定，確保後續線上更新順暢。
-
 
 ### v1.1.4-b9
 * **優化** 精簡設定頁面「關於與更新」資訊卡片排版，清楚顯示程式版號與組建號。
