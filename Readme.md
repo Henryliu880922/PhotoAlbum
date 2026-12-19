@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
 ![Tech](https://img.shields.io/badge/Built%20with-Kotlin%20%26%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![GitHub Release](https://img.shields.io/github/v/release/Henryliu880922/PhotoAlbum?label=GitHub%20Latest)](https://github.com/Henryliu880922/PhotoAlbum/releases)
-[![Google Play Closed Test](https://img.shields.io/badge/Google%20Play-%E5%B7%B2%E6%AD%A3%E5%BC%8F%E4%B8%8A%E6%9E%B6-01875F?logo=google-play&logoColor=3DDC84)](https://play.google.com/apps/testing/com.henryliu.photoalbum)
+[![Google Play](https://img.shields.io/badge/Google%20Play-%E5%B7%B2%E6%AD%A3%E5%BC%8F%E4%B8%8A%E6%9E%B6-01875F?logo=google-play&logoColor=3DDC84)](https://play.google.com/store/apps/details?id=com.henryliu.photoalbum)
 
 把閒置的 Android 手機或平板，變成好看又實用的桌面數位相框。
 
@@ -18,7 +18,7 @@
 * **自動旋轉與螢幕恆亮（內建 OLED 防烙印）**：播放時螢幕不會自動休眠，直放、橫放都能自動轉向；輪播期間每 45 秒自動執行時鐘與狀態列像素微移（Pixel Shift），閒置 3 分鐘自動降低資訊列亮度，有效保護 OLED 螢幕。
 * **主題小舖與 7 款全套換裝主題**：內建類似 LINE 主題商店的「主題小舖」預覽介面，提供跟隨系統、淺色、深色、暖木相框、莫蘭迪灰藍、復古底片與純黑劇院 7 種主題，套用後頂部工具列徽章、相紙邊框與輪播資訊列整套同步換裝。
 * **繁體中文／英文切換**：支援中英文介面，在設定裡點一下就能即時切換。
-* **一鍵檢查更新**：不用手動重抓安裝檔，在 App 設定裡就能直接檢查並更新到最新版。
+* **階層式資料夾篩選與隱藏管理**：以樹狀結構展開／收合資料夾快速切換相簿來源，並支援父子繼承式隱藏資料夾（不影響原始照片）。
 
 - **點擊照片檢視詳細資訊面板**：點擊照片進入檢視或暫停輪播狀態下輕觸畫面，左下角顯示半透明資訊面板，完整列出檔名、拍攝日期時間、解析度尺寸、檔案大小、相機型號與光圈快門參數及存放資料夾（無 EXIF 時自動以檔案修改時間備援）；自動輪播時自動隱藏不遮擋畫面。
 - **充電自動啟動輪播**：整合 Android 系統「螢幕保護程式（Daydream）」與 App 內「插電自動啟動輪播」開關，接上充電線或放上無線充電座即可自動啟動數位相框。
@@ -49,7 +49,7 @@
 - **2026 年 11 月（已完成）**：完成 LINE 風格「主題小舖」、7 款全套視覺換裝主題（暖木相框、莫蘭迪灰藍、復古底片、純黑劇院等），以及 GitHub 與 Google Play 雙版本架構分離。
 - **2026 年 12 月上旬（已完成）**：開通 Google Play 開發者帳號並啟動封閉測試，完成為期 14 天的實機驗證與意見回饋收集。
 - **2026 年 12 月 18 日（已完成）**：通過審查並於 **Google Play 商店**正式公開上架（`v1.0.8`）。
-- **後續規劃**：依封閉測試回饋持續優化體驗，規劃加入充電自動輪播、資料夾隱藏等功能。
+- **2026 年 12 月 19 日（已完成）**：發布 `v1.0.9`，收斂為純淨離線單一架構，並新增階層式資料夾選擇器與階層隱藏管理。
 
 > **版本發行說明**：
 > * **Google Play 商店版（主要維護）**：目前為主力發行管道，遵循 Google Play 商店政策並提供自動更新。
@@ -62,27 +62,40 @@
 * **硬體空間**：安裝檔只要約 10 MB，記憶體 2 GB 以上的舊機也能順暢播放
 * **權限說明**：
   * **讀取相片**：用來讀取你裝置裡的照片進行輪播。
-  * **網路連線**：只有你手動點「檢查更新」時才會用到，平常播放照片完全離線、不耗流量。
+  * **零網路權限**：正式版完全不要求網路連線權限，100% 本機離線讀取與播放，零上傳、不耗流量。
 
 # 常見問題 (FAQ)
 
-* **首次安裝或線上更新時，手機跳出「不明的應用程式」或安全提示？**
-  * 由於 GitHub 版為獨立發布的簽章安裝檔（`.apk`），Android 系統會依預設顯示安全提醒，允許「安裝未知應用程式」即可正常安裝與覆蓋升級。
+* **先前安裝過早期 GitHub APK，如何切換至 Google Play 正式版？**
+  * 因兩個版本的套件簽章與版本號不同，請先解除安裝舊版 GitHub APK，再直接從 Google Play 商店安裝正式版即可享有自動更新。
 * **OLED 螢幕長時間當作桌面相框播放，如何預防螢幕烙印（Burn-in）？**
   * **切換「純黑劇院」主題**：於「主題小舖」選擇純黑劇院主題，讓背景像素完全關閉不發光並降低面板溫度。
   * **單擊隱藏固定資訊列**：輪播時輕點螢幕中央即可隱藏角落的時鐘與電量顯示，避免固定位置的靜態高亮度文字長時間點亮。
   * **適度調降螢幕亮度**：作為桌面相框長時間插電展示時，建議將系統亮度維持在 40%～60% 之間，即可大幅延長 OLED 面板壽命。
-* **如何參與目前的 Google Play 封閉測試？**
-  * 目前封閉測試已開放！請先加入 [PhotoAlbum 封閉測試群組](https://groups.google.com/g/photoalbum-closed-test)，接著使用同一組 Google 帳號點擊 [Google Play 測試加入連結](https://play.google.com/apps/testing/com.henryliu.photoalbum) 即可從 Play 商店安裝（依 Google Play 規範，測試期間需於裝置保留應用程式滿 14 天）。
+* **現在還需要加入封閉測試才能下載嗎？**
+  * 不需要！《電子相簿》已通過審查並正式公開上架，直接前往 [Google Play 商店頁面](https://play.google.com/store/apps/details?id=com.henryliu.photoalbum) 即可安裝。
 
 # 問題回報與隱私權政策
 
 * **問題回報與建議**：若在特定手機或平板型號遇到畫面排版、權限或輪播異常，歡迎至 [GitHub Issues](https://github.com/Henryliu880922/PhotoAlbum/issues) 回報裝置型號與 Android 版本。
 * **隱私權政策 (Privacy Policy)**：[點此查閱完整雙語隱私權聲明](https://henryliu880922.github.io/App-policies/photoalbum/)（本應用程式完全本機離線讀取相片，不上傳任何個人照片至外部伺服器）。
 
-# GitHub 版本更新紀錄 (Changelog)
+# Google Play 版本更新紀錄 (Changelog)
 
-> 以下為 **GitHub Releases 版本**之迭代紀錄；Google Play 商店版將於上架後獨立維護其商店版本號（首發為 `v1.0.0`）。
+> 以下為 **Google Play 商店正式版**之迭代紀錄（獨立維護商店版本號，自 `v1.0.8` 正式公開上架起持續更新）。
+
+### v1.0.9
+- **新增** **階層式資料夾選擇器**：將資料夾來源升級為可展開／收合的樹狀階層檢視，支援「全部展開／全部收合」與子資料夾數量標示，點選父資料夾時完整涵蓋底下所有子資料夾照片。
+- **新增** **隱藏資料夾階層管理**：隱藏清單同步支援樹狀結構檢視，隱藏父資料夾時自動繼承隱藏所有子資料夾，過濾相片更直覺精準。
+- **優化** **純淨離線單一架構**：完整移除舊版 GitHub Flavor、線上下載更新模組與網路權限，縮減安裝檔體積並實現 100% 純本機離線瀏覽。
+
+### v1.0.8
+- **正式上架** **Google Play 商店公開發行**：完成 14 天封閉測試與官方審查，正式於 Google Play 開放公開下載與自動更新。
+- **完整功能整合**：涵蓋無縫輪播運鏡、單張與輪播手勢縮放、EXIF 相片資訊面板、充電自動啟動輪播（Daydream）、隱藏資料夾、夜間定時休眠、OLED 防烙印微移與 7 款「主題小舖」全套換裝主題，並內嵌四架構原生偵錯符號與 R8 最佳化。
+
+# GitHub 版本更新紀錄 (歷史封存)
+
+> 以下為早期 **GitHub Releases 版本**之歷史迭代紀錄（已於 `v1.2.7` 停止自動打包，後續更新全面移師上方 Google Play 正式版）。
 ### v1.2.7
 - **優化** 保留 AndroidX EdgeToEdge 類別名稱與正式版 R8 編譯規則，提升 Android 15 無邊框相容性與建置穩定度
 
