@@ -15,3 +15,4 @@
 # Keep AndroidX EdgeToEdge names so Play Console recognizes official compatibility shims
 -keep class androidx.activity.EdgeToEdge { *; }
 -keepnames class androidx.activity.EdgeToEdge** { *; }
+-keepnames class androidx.activity.SystemBarStyle** { *; }
