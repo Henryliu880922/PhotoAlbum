@@ -103,7 +103,7 @@
 
 # GitHub 版本更新紀錄 (歷史封存)
 
-> 以下為早期 **GitHub Releases 版本**之歷史迭代紀錄（已於 `v1.2.7` 停止自動打包，後續更新全面移師上方 Google Play 正式版）。
+> 以下為早期 **GitHub Releases 版本**之歷史迭代紀錄（已於 `v1.2.7` 停止自動打包，後續更新全面移至上方 Google Play 正式版）。
 ### v1.2.7
 - **優化** 保留 AndroidX EdgeToEdge 類別名稱與正式版 R8 編譯規則，提升 Android 15 無邊框相容性與建置穩定度
 
