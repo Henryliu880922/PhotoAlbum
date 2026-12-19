@@ -19,7 +19,7 @@ android {
 
     defaultConfig {
         applicationId = "com.henryliu.photoalbum"
-        minSdk = 26
+        minSdk = 28
         targetSdk = 37
         versionCode = 12
         versionName = "1.0.9"
