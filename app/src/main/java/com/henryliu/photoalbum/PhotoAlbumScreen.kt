@@ -31,6 +31,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -286,23 +297,73 @@ fun PhotoAlbumApp() {
         }
         var showGridColumnsBadge by remember { mutableStateOf(false) }
         var gridBadgeTrigger by remember { mutableIntStateOf(0) }
-        LaunchedEffect(gridBadgeTrigger) {
-            if (gridBadgeTrigger > 0) {
+        var isPinchingGrid by remember { mutableStateOf(false) }
+        var pinchPreviewScale by remember { mutableFloatStateOf(1f) }
+        var pinchTransformOrigin by remember { mutableStateOf(TransformOrigin.Center) }
+        var gridContainerSize by remember { mutableStateOf(IntSize.Zero) }
+        var pendingGridAnchorIndex: Int? by remember { mutableStateOf(null) }
+        val gridState = rememberLazyGridState()
+        val currentGridColumns by rememberUpdatedState(gridColumns)
+
+        LaunchedEffect(gridBadgeTrigger, isPinchingGrid) {
+            if (isPinchingGrid) {
                 showGridColumnsBadge = true
-                kotlinx.coroutines.delay(1100L)
+            } else if (showGridColumnsBadge || gridBadgeTrigger > 0) {
+                showGridColumnsBadge = true
+                kotlinx.coroutines.delay(950L)
                 showGridColumnsBadge = false
             }
         }
+        LaunchedEffect(gridColumns, pendingGridAnchorIndex) {
+            val targetIndex = pendingGridAnchorIndex ?: return@LaunchedEffect
+            gridState.scrollToItem(targetIndex)
+            pendingGridAnchorIndex = null
+        }
+
         val gridHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-        val currentOnPinchGridStep by rememberUpdatedState<(Int) -> Unit> { step ->
+        val currentOnPinchGridStep by rememberUpdatedState({ step: Int, centroid: Offset ->
             val nextColumns = applyGridColumnStep(gridColumns, step)
             if (nextColumns != gridColumns) {
+                val layoutInfo = gridState.layoutInfo
+                val totalItems = layoutInfo.totalItemsCount
+                val isAtTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+                if (!isAtTop && totalItems > 0 && layoutInfo.visibleItemsInfo.isNotEmpty()) {
+                    val visibleItems = layoutInfo.visibleItemsInfo
+                    val topPaddingPx = layoutInfo.beforeContentPadding.toFloat()
+                    val anchorItem = if (centroid != Offset.Unspecified) {
+                        val contentY = centroid.y - topPaddingPx
+                        visibleItems.firstOrNull { item ->
+                            val left = item.offset.x.toFloat()
+                            val top = item.offset.y.toFloat()
+                            centroid.x >= left && centroid.x <= left + item.size.width &&
+                                contentY >= top && contentY <= top + item.size.height
+                        } ?: visibleItems.minByOrNull { item ->
+                            val cx = item.offset.x + item.size.width / 2f
+                            val cy = item.offset.y + item.size.height / 2f
+                            val dx = cx - centroid.x
+                            val dy = cy - contentY
+                            dx * dx + dy * dy
+                        }
+                    } else {
+                        visibleItems.getOrNull(visibleItems.size / 2)
+                    }
+                    if (anchorItem != null) {
+                        val widthPx = gridContainerSize.width.takeIf { it > 0 } ?: layoutInfo.viewportSize.width
+                        pendingGridAnchorIndex = computeAnchoredGridTopIndex(
+                            anchorItemIndex = anchorItem.index,
+                            anchorItemTopPx = anchorItem.offset.y,
+                            viewportWidthPx = widthPx,
+                            nextColumns = nextColumns,
+                            totalItems = totalItems
+                        )
+                    }
+                }
                 gridColumns = nextColumns
                 prefs.edit { putInt("grid_columns", nextColumns) }
                 gridHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 gridBadgeTrigger++
             }
-        }
+        })
         var sortNewestFirst by remember { mutableStateOf(prefs.getBoolean("sort_newest_first", true)) }
         var selectedFolders by remember {
             mutableStateOf(
@@ -814,9 +875,23 @@ fun PhotoAlbumApp() {
                         }
 
                         else -> {
+                            val animatedPinchScale by animateFloatAsState(
+                                targetValue = pinchPreviewScale,
+                                animationSpec = if (isPinchingGrid) {
+                                    snap()
+                                } else {
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
+                                },
+                                label = "GridPinchPreviewScale"
+                            )
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .clipToBounds()
+                                    .onSizeChanged { gridContainerSize = it }
                                     .pointerInput(Unit) {
                                         awaitEachGesture {
                                             awaitFirstDown(
@@ -825,47 +900,78 @@ fun PhotoAlbumApp() {
                                             )
                                             var zoomAccumulated = 1f
                                             var isPinching = false
-                                            do {
-                                                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
-                                                val pressedCount = event.changes.count { it.pressed }
-                                                if (pressedCount >= 2) {
-                                                    val zoomChange = event.calculateZoom()
-                                                    if (zoomChange.isFinite() && zoomChange > 0f && zoomChange != 1f) {
-                                                        isPinching = true
-                                                        zoomAccumulated *= zoomChange
-                                                        val step = resolvePinchGridColumnStep(zoomAccumulated)
-                                                        if (step != 0) {
-                                                            currentOnPinchGridStep(step)
-                                                            zoomAccumulated = 1f
+                                            var hasOrigin = false
+                                            try {
+                                                do {
+                                                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                                    val pressedCount = event.changes.count { it.pressed }
+                                                    if (pressedCount >= 2) {
+                                                        if (!isPinching) {
+                                                            isPinching = true
+                                                            isPinchingGrid = true
                                                         }
-                                                    }
-                                                    event.changes.forEach { change ->
-                                                        if (change.positionChanged()) {
-                                                            change.consume()
+                                                        val centroid = event.calculateCentroid(useCurrent = true)
+                                                        if (!hasOrigin && centroid != Offset.Unspecified && gridContainerSize.width > 0 && gridContainerSize.height > 0) {
+                                                            pinchTransformOrigin = TransformOrigin(
+                                                                pivotFractionX = (centroid.x / gridContainerSize.width.toFloat()).coerceIn(0.1f, 0.9f),
+                                                                pivotFractionY = (centroid.y / gridContainerSize.height.toFloat()).coerceIn(0.1f, 0.9f)
+                                                            )
+                                                            hasOrigin = true
                                                         }
+                                                        val zoomChange = event.calculateZoom()
+                                                        if (zoomChange.isFinite() && zoomChange > 0f && zoomChange != 1f) {
+                                                            zoomAccumulated *= zoomChange
+                                                            val step = resolvePinchGridColumnStep(zoomAccumulated)
+                                                            if (step != 0) {
+                                                                currentOnPinchGridStep(step, centroid)
+                                                                zoomAccumulated = 1f
+                                                                hasOrigin = false
+                                                                pinchPreviewScale = 1f
+                                                            } else {
+                                                                pinchPreviewScale = computePinchPreviewScale(
+                                                                    accumulatedZoom = zoomAccumulated,
+                                                                    currentColumns = currentGridColumns
+                                                                )
+                                                            }
+                                                        }
+                                                        event.changes.forEach { it.consume() }
+                                                    } else if (isPinching) {
+                                                        event.changes.forEach { it.consume() }
                                                     }
-                                                } else if (isPinching) {
-                                                    event.changes.forEach { it.consume() }
+                                                } while (event.changes.any { it.pressed })
+                                            } finally {
+                                                if (isPinching) {
+                                                    isPinchingGrid = false
+                                                    pinchPreviewScale = 1f
                                                 }
-                                            } while (event.changes.any { it.pressed })
+                                            }
                                         }
                                     }
                             ) {
                                 LazyVerticalGrid(
+                                    state = gridState,
                                     columns = GridCells.Fixed(gridColumns),
                                     contentPadding = innerPadding,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
-                                    modifier = Modifier.fillMaxSize()
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            scaleX = animatedPinchScale
+                                            scaleY = animatedPinchScale
+                                            transformOrigin = pinchTransformOrigin
+                                        }
                                 ) {
                                     itemsIndexed(
                                         photoUris,
-                                        key = { _, uri -> uri.toString() }) { index, uri ->
+                                        key = { _, uri -> uri.toString() }
+                                    ) { index, uri ->
                                         AsyncImage(
                                             model = uri,
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
+                                                .animateItem()
                                                 .aspectRatio(1f)
                                                 .clickable {
                                                     isSlideshowRunning = false
@@ -877,7 +983,7 @@ fun PhotoAlbumApp() {
                                 }
 
                                 androidx.compose.animation.AnimatedVisibility(
-                                    visible = showGridColumnsBadge,
+                                    visible = isPinchingGrid || showGridColumnsBadge,
                                     enter = androidx.compose.animation.fadeIn(),
                                     exit = androidx.compose.animation.fadeOut(),
                                     modifier = Modifier
