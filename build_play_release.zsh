@@ -21,7 +21,18 @@ m = re.search(r"defaultConfig\s*\{[^}]*?versionCode\s*=\s*(\d+)", t, re.S)
 print(m.group(1))
 ')
 
-echo "=== 1. 開始打包 Google Play Release: v${VERSION_NAME} (versionCode=${VERSION_CODE}) ==="
+MIN_SDK=$(python3 -c '
+import re
+t = open("app/build.gradle.kts", encoding="utf-8").read()
+m = re.search(r"\bminSdk\s*=\s*(\d+)", t)
+print(m.group(1) if m else "0")
+')
+
+echo "=== 0. 執行單元測試 (:app:testDebugUnitTest) ==="
+./gradlew :app:testDebugUnitTest
+echo "\033[1;32m✅ 單元測試全數通過\033[0m"
+
+echo "=== 1. 開始打包 Google Play Release: v${VERSION_NAME} (versionCode=${VERSION_CODE}, minSdk=${MIN_SDK}) ==="
 ./gradlew :app:bundleRelease --rerun-tasks
 
 RAW_AAB="app/build/outputs/bundle/release/app-release.aab"
@@ -160,7 +171,68 @@ fi
 echo "\033[1;32m✅ AAB 內部原生偵錯符號驗證通過（已官方規範內嵌 ${EMBEDDED_COUNT} 個架構符號檔）：\033[0m"
 printf "\033[0;32m%s\033[0m\n" "$EMBEDDED_LIST"
 
-echo "=== 4. 備份產物至 ${BACKUP_DIR} ==="
+echo "=== 4. 執行 dexdump 無邊框 API 抽離檢查 (minSdk=${MIN_SDK}) ==="
+python3 - "$FINAL_AAB" "$WORK_DIR/dex_check" "$MIN_SDK" <<'PY_DEX'
+import glob, os, re, subprocess, sys, zipfile
+from pathlib import Path
+
+aab_path = sys.argv[1]
+out_dir = Path(sys.argv[2])
+min_sdk = int(sys.argv[3])
+
+dexdumps = sorted(glob.glob(os.path.expanduser("~/Library/Android/sdk/build-tools/*/dexdump")))
+assert dexdumps, "找不到 Android SDK build-tools 中的 dexdump"
+dexdump = dexdumps[-1]
+
+out_dir.mkdir(parents=True, exist_ok=True)
+with zipfile.ZipFile(aab_path, "r") as zf:
+    dex_files = sorted(n for n in zf.namelist() if n.startswith("base/dex/") and n.endswith(".dex"))
+    for n in dex_files:
+        zf.extract(n, out_dir)
+
+hits = []
+for n in dex_files:
+    dex_file = out_dir / n
+    dis = subprocess.check_output([dexdump, "-d", str(dex_file)], text=True, errors="replace")
+    lines = dis.splitlines()
+    cur_cls = cur_method = ""
+    for idx, line in enumerate(lines):
+        if "Class descriptor  :" in line:
+            cur_cls = line.split(":", 1)[1].strip().strip("'")
+        elif "      name          :" in line:
+            cur_method = line.split(":", 1)[1].strip().strip("'")
+        elif "layoutInDisplayCutoutMode" in line:
+            prev = lines[idx - 1].strip() if idx > 0 else ""
+            hits.append((n, cur_cls, cur_method, prev, line.strip()))
+
+for n, cls, method, prev, insn in hits:
+    print(f"  [{n}] {cls} -> {method} | {prev}")
+
+bad_reasons = []
+for n, cls, method, prev, insn in hits:
+    is_official_api28 = cls == "Landroidx/activity/EdgeToEdgeApi28;"
+    is_official_api30 = cls == "Landroidx/activity/EdgeToEdgeApi30;"
+    has_short_edges = "#int 1" in prev
+
+    if min_sdk < 28:
+        bad_reasons.append(f"minSdk={min_sdk} < 28，可能觸發 R8 API 抽離 ({cls}->{method})")
+    elif min_sdk < 30:
+        if not (is_official_api28 or is_official_api30):
+            bad_reasons.append(f"偵測到非預期/疑似 R8 抽離類別寫入 layoutInDisplayCutoutMode: {cls}->{method}")
+    else:
+        if not is_official_api30 or has_short_edges or is_official_api28:
+            bad_reasons.append(f"minSdk={min_sdk} 仍殘留 Api28 或 #int 1 (SHORT_EDGES): {cls}->{method} | {prev}")
+
+if bad_reasons:
+    print("\n❌ 無邊框檢查未通過：")
+    for r in bad_reasons:
+        print(f"  - {r}")
+    sys.exit(1)
+
+print("✅ dexdump 無邊框檢查通過（無 R8 抽離合成類別）")
+PY_DEX
+
+echo "=== 5. 備份產物至 ${BACKUP_DIR} ==="
 mkdir -p "$BACKUP_DIR"
 AAB_DST="${BACKUP_DIR}/app-play-release-v${VERSION_NAME}.aab"
 SYM_DST="${BACKUP_DIR}/native-debug-symbols-v${VERSION_NAME}.zip"
@@ -168,6 +240,6 @@ SYM_DST="${BACKUP_DIR}/native-debug-symbols-v${VERSION_NAME}.zip"
 cp -f "$FINAL_AAB" "$AAB_DST"
 cp -f "$SYM_SRC" "$SYM_DST"
 
-echo "=== 5. 備份完成與檔案資訊 ==="
+echo "=== 6. 備份完成與檔案資訊 ==="
 ls -lh "$AAB_DST"
 echo "AAB SHA256: $(shasum -a 256 "$AAB_DST" | awk '{print $1}')"
