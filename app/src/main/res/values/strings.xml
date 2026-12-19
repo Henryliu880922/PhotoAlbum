@@ -53,22 +53,12 @@
     <string name="lang_zh_tw">繁體中文</string>
     <string name="lang_en">English</string>
 
-    <!-- About & GitHub Updater -->
+    <!-- About this app -->
     <string name="about_app_title">About this app</string>
     <string name="version_name_format">Version: %1$s</string>
     <string name="build_number_format">Build: %1$d</string>
     <string name="developer_info">Developer: Henry Liu</string>
-    <string name="about_features">Seamless slideshow, live clock &amp; battery, position memory &amp; OTA updates</string>
-    <string name="checking_update">Checking…</string>
-    <string name="check_github_update">Check for GitHub Updates</string>
-    <string name="update_connecting">Connecting to GitHub to check for updates…</string>
-    <string name="update_fetch_failed">Unable to fetch GitHub release info. Check your network.</string>
-    <string name="update_found_format">New version %1$s available!</string>
-    <string name="update_up_to_date_format">Already up to date (%1$s)</string>
-    <string name="update_download_failed_format">Download failed: %1$s</string>
-    <string name="downloading_update_format">Downloading update… %1$d%%</string>
-    <string name="download_and_install_format">Download &amp; Install %1$s</string>
-    <string name="section_about_app">About &amp; Updates</string>
+    <string name="about_features">Seamless slideshow, live clock &amp; battery, and position memory</string>
     <string name="current_version_format">Current version: v%1$s</string>
     <!-- Slideshow Viewer -->
     <string name="cd_fullscreen_photo">Full screen photo</string>

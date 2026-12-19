@@ -350,12 +350,6 @@ fun PhotoAlbumApp() {
                 }
             }
 
-            // GitHub 更新檢查狀態
-            var isCheckingUpdate by remember { mutableStateOf(false) }
-            var updateStatusMessage by remember { mutableStateOf<String?>(null) }
-            var availableRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
-            var isDownloadingApk by remember { mutableStateOf(false) }
-            var downloadProgress by remember { mutableIntStateOf(0) }
 
             @SuppressLint("SourceLockedOrientationActivity")
             DisposableEffect(viewerIndex, keepScreenOn) {
@@ -1478,21 +1472,13 @@ fun PhotoAlbumApp() {
 
                             HorizontalDivider()
 
-                            // 區塊 6：APP 資訊與 GitHub 線上下載更新
+                            // 區塊 6：APP 資訊
                             val versionName = BuildConfig.VERSION_NAME
                             val buildNumber = BuildConfig.BUILD_NUMBER.toLong()
-                            val formattedCurrentVersion = if (BuildConfig.ENABLE_SELF_UPDATE) {
-                                AppUpdater.formatDisplayVersion(
-                                    rawVersionOrTag = versionName,
-                                    fallbackBuild = buildNumber
-                                )
-                            } else {
-                                versionName
-                            }
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    text = stringResource(if (BuildConfig.ENABLE_SELF_UPDATE) R.string.section_about_app else R.string.about_app_title),
+                                    text = stringResource(R.string.about_app_title),
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Surface(
@@ -1528,7 +1514,7 @@ fun PhotoAlbumApp() {
                                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                                         ) {
                                             Text(
-                                                text = stringResource(R.string.version_name_format, formattedCurrentVersion),
+                                                text = stringResource(R.string.version_name_format, versionName),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1549,116 +1535,6 @@ fun PhotoAlbumApp() {
                                 }
                             }
 
-                            if (BuildConfig.ENABLE_SELF_UPDATE) {
-                                val strUpdateConnecting = stringResource(R.string.update_connecting)
-                                val strUpdateFetchFailed = stringResource(R.string.update_fetch_failed)
-                                val strUpdateFoundFormat = stringResource(R.string.update_found_format)
-                                val strUpdateUpToDateFormat =
-                                    stringResource(R.string.update_up_to_date_format)
-                                val strUpdateDownloadFailedFormat =
-                                    stringResource(R.string.update_download_failed_format)
-
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (isCheckingUpdate || isDownloadingApk) return@FilledTonalButton
-                                        isCheckingUpdate = true
-                                        updateStatusMessage = strUpdateConnecting
-                                        coroutineScope.launch {
-                                            val release = AppUpdater.fetchLatestGitHubRelease()
-                                            isCheckingUpdate = false
-                                            if (release == null) {
-                                                updateStatusMessage = strUpdateFetchFailed
-                                            } else {
-                                                val formattedRemoteTag = "v" + AppUpdater.formatDisplayVersion(
-                                                    rawVersionOrTag = release.tagName,
-                                                    fallbackBuild = 1L
-                                                )
-                                                if (AppUpdater.isNewerVersion(
-                                                        release.tagName,
-                                                        versionName,
-                                                        buildNumber
-                                                    )
-                                                ) {
-                                                    availableRelease = release
-                                                    updateStatusMessage =
-                                                        String.format(strUpdateFoundFormat, formattedRemoteTag)
-                                                } else {
-                                                    availableRelease = null
-                                                    updateStatusMessage = String.format(
-                                                        strUpdateUpToDateFormat,
-                                                        formattedRemoteTag
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                    enabled = !isCheckingUpdate && !isDownloadingApk,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        if (isCheckingUpdate) {
-                                            stringResource(R.string.checking_update)
-                                        } else {
-                                            stringResource(R.string.check_github_update)
-                                        }
-                                    )
-                                }
-
-                                updateStatusMessage?.let { msg ->
-                                    Text(
-                                        text = msg,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-
-                                availableRelease?.let { release ->
-                                    val formattedRemoteTag = "v" + AppUpdater.formatDisplayVersion(
-                                        rawVersionOrTag = release.tagName,
-                                        fallbackBuild = 1L
-                                    )
-                                    Button(
-                                        onClick = {
-                                            if (isDownloadingApk) return@Button
-                                            isDownloadingApk = true
-                                            downloadProgress = 0
-                                            coroutineScope.launch {
-                                                AppUpdater.downloadAndInstallApk(
-                                                    context = context,
-                                                    apkUrl = release.apkDownloadUrl,
-                                                    fileName = release.apkFileName,
-                                                    onProgress = { pct -> downloadProgress = pct },
-                                                    onError = { err ->
-                                                        isDownloadingApk = false
-                                                        updateStatusMessage = String.format(
-                                                            strUpdateDownloadFailedFormat,
-                                                            err
-                                                        )
-                                                    }
-                                                )
-                                                isDownloadingApk = false
-                                            }
-                                        },
-                                        enabled = !isDownloadingApk,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            if (isDownloadingApk) {
-                                                stringResource(
-                                                    R.string.downloading_update_format,
-                                                    downloadProgress
-                                                )
-                                            } else {
-                                                stringResource(
-                                                    R.string.download_and_install_format,
-                                                    formattedRemoteTag
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-
-                            }
 
                             Spacer(modifier = Modifier.height(24.dp))
                         }

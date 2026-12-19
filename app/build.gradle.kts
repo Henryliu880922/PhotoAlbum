@@ -21,14 +21,11 @@ android {
         applicationId = "com.henryliu.photoalbum"
         minSdk = 26
         targetSdk = 37
-        versionCode = 24
-        versionName = "1.2.7"
+        versionCode = 11
+        versionName = "1.0.8"
+        resValue("string", "app_name", "電子相簿")
         buildConfigField("int", "BUILD_NUMBER", "1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    lint {
-        disable += "RequestInstallPackagesPolicy"
     }
 
     buildFeatures {
@@ -37,41 +34,14 @@ android {
         buildConfig = true
     }
 
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("github") {
-            dimension = "distribution"
-            applicationIdSuffix = ".github"
-            resValue("string", "app_name", "電子相簿 (GitHub)")
-            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "true")
-        }
-        create("play") {
-            dimension = "distribution"
-            versionCode = 11
-            versionName = "1.0.8"
-            resValue("string", "app_name", "電子相簿")
-            buildConfigField("int", "BUILD_NUMBER", "1")
-            buildConfigField("boolean", "ENABLE_SELF_UPDATE", "false")
-        }
-    }
-
     signingConfigs {
         create("release") {
-            val envKeystore = System.getenv("KEYSTORE_FILE")
-            if (!envKeystore.isNullOrEmpty()) {
-                // GitHub Actions 環境
-                storeFile = file(envKeystore)
-                storePassword = System.getenv("KEY_STORE_PASSWORD")
-                keyAlias = System.getenv("ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
-            } else {
-                // 本機 Android Studio 環境
-                val storePath = localProps.getProperty("RELEASE_STORE_FILE") ?: "release.jks"
-                storeFile = rootProject.file(storePath)
-                storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD") ?: ""
-                keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS") ?: "photoalbum"
-                keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD") ?: ""
-            }
+            // 本機 Android Studio 環境
+            val storePath = localProps.getProperty("RELEASE_STORE_FILE") ?: "release.jks"
+            storeFile = rootProject.file(storePath)
+            storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD") ?: ""
+            keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS") ?: "photoalbum"
+            keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD") ?: ""
             enableV1Signing = true
             enableV2Signing = true
         }
@@ -196,11 +166,11 @@ val packagePlayPrebuiltSymbols = tasks.register<PackagePrebuiltNativeSymbolsTask
     group = "build"
     description = "Generates and packages native debug symbols (.sym) for prebuilt libraries into Play AAB."
     ndkDir.set(androidComponents.sdkComponents.ndkDirectory)
-    mergedLibsDir.set(layout.buildDirectory.dir("intermediates/merged_native_libs/playRelease/mergePlayReleaseNativeLibs/out/lib"))
-    tempDir.set(layout.buildDirectory.dir("intermediates/auto_debug_symbols/playRelease"))
-    symOutDir.set(layout.buildDirectory.dir("outputs/native-debug-symbols/playRelease"))
+    mergedLibsDir.set(layout.buildDirectory.dir("intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib"))
+    tempDir.set(layout.buildDirectory.dir("intermediates/auto_debug_symbols/release"))
+    symOutDir.set(layout.buildDirectory.dir("outputs/native-debug-symbols/release"))
 }
 
-tasks.matching { it.name == "extractPlayReleaseNativeDebugMetadata" }.configureEach {
+tasks.matching { it.name == "extractReleaseNativeDebugMetadata" }.configureEach {
     finalizedBy(packagePlayPrebuiltSymbols)
 }

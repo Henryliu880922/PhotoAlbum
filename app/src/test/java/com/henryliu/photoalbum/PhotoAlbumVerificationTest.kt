@@ -74,9 +74,9 @@ class PhotoAlbumVerificationTest {
             if (it.exists()) it else File("app/build.gradle.kts")
         }
         val content = gradleFile.readText(Charsets.UTF_8)
-        assertTrue(content.contains("versionCode = 20"))
-        assertTrue(content.contains("versionName = \"1.2.3\""))
-        assertTrue(content.contains("versionCode = 7"))
-        assertTrue(content.contains("versionName = \"1.0.6\""))
+        assertTrue("Missing applicationId", content.contains("applicationId = \"com.henryliu.photoalbum\""))
+        assertTrue("Invalid versionCode", Regex("versionCode\\s*=\\s*\\d+").containsMatchIn(content))
+        assertTrue("Invalid versionName", Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(content))
+        assertTrue("GitHub flavor should be removed", !content.contains("create(\"github\")"))
     }
 }

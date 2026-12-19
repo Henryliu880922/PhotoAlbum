@@ -10,22 +10,22 @@ cd "$PROJECT_DIR"
 VERSION_NAME=$(python3 -c '
 import re
 t = open("app/build.gradle.kts", encoding="utf-8").read()
-m = re.search(r"create\(\"play\"\)\s*\{[^}]*?versionName\s*=\s*\"([^\"]+)\"", t, re.S)
+m = re.search(r"defaultConfig\s*\{[^}]*?versionName\s*=\s*\"([^\"]+)\"", t, re.S)
 print(m.group(1))
 ')
 
 VERSION_CODE=$(python3 -c '
 import re
 t = open("app/build.gradle.kts", encoding="utf-8").read()
-m = re.search(r"create\(\"play\"\)\s*\{[^}]*?versionCode\s*=\s*(\d+)", t, re.S)
+m = re.search(r"defaultConfig\s*\{[^}]*?versionCode\s*=\s*(\d+)", t, re.S)
 print(m.group(1))
 ')
 
 echo "=== 1. 開始打包 Google Play Release: v${VERSION_NAME} (versionCode=${VERSION_CODE}) ==="
-./gradlew :app:bundlePlayRelease --rerun-tasks
+./gradlew :app:bundleRelease --rerun-tasks
 
-RAW_AAB="app/build/outputs/bundle/playRelease/app-play-release.aab"
-SYM_SRC="app/build/outputs/native-debug-symbols/playRelease/native-debug-symbols.zip"
+RAW_AAB="app/build/outputs/bundle/release/app-release.aab"
+SYM_SRC="app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip"
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
 
