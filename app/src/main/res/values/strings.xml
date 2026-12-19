@@ -105,4 +105,7 @@
     <string name="open_system_screensaver_btn">Open System Screen Saver Settings</string>
     <string name="system_screensaver_hint">Select PhotoAlbum as your system Screen Saver to auto-launch while charging</string>
 
+    <string name="cd_favorites_filter">Favorites filter</string>
+    <string name="cd_toggle_favorite">Toggle favorite</string>
+    <string name="slideshow_shuffle_label">Shuffle slideshow</string>
 </resources>

@@ -47,6 +47,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
@@ -175,7 +180,9 @@ fun SlideshowViewer(
     isNightSleepActive: Boolean = false,
     showNightSleepClock: Boolean = true,
     showPhotoInfo: Boolean = true,
-    onZoomStateChanged: (Boolean) -> Unit = {}
+    onZoomStateChanged: (Boolean) -> Unit = {},
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -606,6 +613,25 @@ fun SlideshowViewer(
                     }
                 }
 
+                if (onToggleFavorite != null) {
+                    Surface(
+                        color = albumVisuals.overlayBadgeBg,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            .padding(end = 16.dp, bottom = 20.dp)
+                    ) {
+                        IconButton(onClick = onToggleFavorite) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = stringResource(R.string.cd_toggle_favorite),
+                                tint = if (isFavorite) Color(0xFFFF5A79) else albumVisuals.overlayBadgeText
+                            )
+                        }
+                    }
+                }
                 Surface(
                     color = albumVisuals.overlayBadgeBg,
                     border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,

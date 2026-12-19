@@ -105,5 +105,8 @@
     <string name="open_system_screensaver_btn">前往系統「螢幕保護程式」設定</string>
     <string name="system_screensaver_hint">在系統螢幕保護程式選擇《電子相簿》，手機鎖定充電時即可自動啟動數位相框</string>
 
+    <string name="cd_favorites_filter">篩選最愛</string>
+    <string name="cd_toggle_favorite">切換最愛</string>
+    <string name="slideshow_shuffle_label">隨機洗牌播放</string>
 </resources>
 

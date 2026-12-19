@@ -94,6 +94,7 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
         prefs.getStringSet("hidden_folders", emptySet())?.toSet() ?: emptySet()
     }
     val slideshowSeconds = remember { prefs.getInt("slideshow_seconds", 5) }
+    val slideshowShuffle = remember { prefs.getBoolean("slideshow_shuffle", false) }
     val showPhotoInfo = remember { prefs.getBoolean("show_photo_info", true) }
     val nightSleepEnabled = remember { prefs.getBoolean("night_sleep_enabled", false) }
     val nightSleepStartHour = remember { prefs.getInt("night_sleep_start_hour", 23) }
@@ -137,11 +138,22 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
         }
     }
 
-    LaunchedEffect(photoUris.size, slideshowSeconds, isNightSleepActive) {
+    LaunchedEffect(photoUris.size, slideshowSeconds, isNightSleepActive, slideshowShuffle) {
         if (!isNightSleepActive && photoUris.size > 1) {
+            val recentIndices = ArrayDeque<Int>()
+            val maxRecent = (photoUris.size / 2).coerceAtMost(10)
             while (true) {
                 delay(slideshowSeconds.seconds)
-                currentIndex = (currentIndex + 1) % photoUris.size
+                if (slideshowShuffle) {
+                    recentIndices.addLast(currentIndex)
+                    while (recentIndices.size > maxRecent) recentIndices.removeFirst()
+                }
+                currentIndex = pickNextSlideshowIndex(
+                    currentIndex = currentIndex,
+                    totalCount = photoUris.size,
+                    order = if (slideshowShuffle) SlideshowOrder.SHUFFLE else SlideshowOrder.SEQUENTIAL,
+                    recentIndices = recentIndices
+                )
             }
         }
     }

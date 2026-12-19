@@ -52,6 +52,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.ui.graphics.Brush
@@ -271,7 +273,10 @@ private fun ThemedTopBarButton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("KotlinConstantConditions")
 @Composable
-fun PhotoAlbumApp() {
+fun PhotoAlbumApp(
+    externalImageUri: Uri? = null,
+    onConsumeExternalImageUri: () -> Unit = {}
+) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -292,8 +297,17 @@ fun PhotoAlbumApp() {
 
     key(selectedLangTag) {
         // --- 讀取已儲存的設定值與上次播放位置 ---
-        var gridColumns by remember {
-            mutableIntStateOf(clampGridColumns(prefs.getInt("grid_columns", DEFAULT_GRID_COLUMNS)))
+        val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+        val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val gridColumnsPrefKey = gridColumnsPrefKeyForOrientation(isLandscape)
+        val defaultColsForOrientation = defaultGridColumnsForOrientation(isLandscape)
+        var gridColumns by remember(gridColumnsPrefKey) {
+            val saved = if (prefs.contains(gridColumnsPrefKey)) {
+                prefs.getInt(gridColumnsPrefKey, defaultColsForOrientation)
+            } else {
+                prefs.getInt("grid_columns", defaultColsForOrientation)
+            }
+            mutableIntStateOf(clampGridColumns(saved))
         }
         var showGridColumnsBadge by remember { mutableStateOf(false) }
         var gridBadgeTrigger by remember { mutableIntStateOf(0) }
@@ -359,7 +373,7 @@ fun PhotoAlbumApp() {
                     }
                 }
                 gridColumns = nextColumns
-                prefs.edit { putInt("grid_columns", nextColumns) }
+                prefs.edit { putInt(gridColumnsPrefKey, nextColumns) }
                 gridHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                 gridBadgeTrigger++
             }
@@ -397,6 +411,8 @@ fun PhotoAlbumApp() {
             prefs.edit { putStringSet("hidden_folders", updated) }
         }
         var slideshowSeconds by remember { mutableIntStateOf(prefs.getInt("slideshow_seconds", 5)) }
+        var slideshowShuffle by remember { mutableStateOf(prefs.getBoolean("slideshow_shuffle", false)) }
+        val recentShuffleIndices = remember { ArrayDeque<Int>() }
         var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", true)) }
         var showPhotoInfo by remember { mutableStateOf(prefs.getBoolean("show_photo_info", true)) }
         var autoStartOnCharge by remember { mutableStateOf(prefs.getBoolean("auto_start_on_charge", false)) }
@@ -432,6 +448,11 @@ fun PhotoAlbumApp() {
         PhotoAlbumTheme(themeMode = themeMode, darkTheme = useDarkTheme) {
             val albumVisuals = LocalAlbumVisuals.current
             var photoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+            var favoriteUris by remember { mutableStateOf(FavoritesStore.load(prefs)) }
+            var showFavoritesOnly by rememberSaveable { mutableStateOf(false) }
+            val displayedPhotoUris = remember(photoUris, favoriteUris, showFavoritesOnly) {
+                if (showFavoritesOnly) photoUris.filter { it.toString() in favoriteUris } else photoUris
+            }
             var folderList by remember { mutableStateOf<List<String>>(emptyList()) }
             var showSettings by remember { mutableStateOf(false) }
             var showThemeStore by remember { mutableStateOf(false) }
@@ -495,10 +516,22 @@ fun PhotoAlbumApp() {
                 wasCharging = isDeviceCharging
             }
 
-            LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, photoUris.size, isNightSleepActive) {
-                if (isSlideshowRunning && !isNightSleepActive && viewerIndex != null && photoUris.isNotEmpty()) {
+            LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, displayedPhotoUris.size, isNightSleepActive, slideshowShuffle) {
+                if (isSlideshowRunning && !isNightSleepActive && viewerIndex != null && displayedPhotoUris.isNotEmpty()) {
                     delay(slideshowSeconds.seconds)
-                    updateViewerIndex(((viewerIndex ?: 0) + 1) % photoUris.size)
+                    val cur = (viewerIndex ?: 0).coerceIn(0, displayedPhotoUris.lastIndex)
+                    val maxRecent = (displayedPhotoUris.size / 2).coerceAtMost(10)
+                    if (slideshowShuffle) {
+                        recentShuffleIndices.addLast(cur)
+                        while (recentShuffleIndices.size > maxRecent) recentShuffleIndices.removeFirst()
+                    }
+                    val nextIdx = pickNextSlideshowIndex(
+                        currentIndex = cur,
+                        totalCount = displayedPhotoUris.size,
+                        order = if (slideshowShuffle) SlideshowOrder.SHUFFLE else SlideshowOrder.SEQUENTIAL,
+                        recentIndices = recentShuffleIndices
+                    )
+                    updateViewerIndex(nextIdx)
                 }
             }
 
@@ -784,11 +817,25 @@ fun PhotoAlbumApp() {
                                 } else {
                                     albumVisuals.topBarBtnAccent
                                 }
-                                if (photoUris.isNotEmpty()) {
+                                ThemedTopBarButton(
+                                    visuals = albumVisuals,
+                                    onClick = {
+                                        showFavoritesOnly = !showFavoritesOnly
+                                        viewerIndex = null
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = if (showFavoritesOnly) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = stringResource(R.string.cd_favorites_filter),
+                                        tint = if (showFavoritesOnly) Color(0xFFFF5A79) else btnIconTint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                if (displayedPhotoUris.isNotEmpty()) {
                                     ThemedTopBarButton(
                                         visuals = albumVisuals,
                                         onClick = {
-                                            val resumeIdx = savedLastIndex.coerceIn(0, photoUris.lastIndex)
+                                            val resumeIdx = savedLastIndex.coerceIn(0, displayedPhotoUris.lastIndex)
                                             updateViewerIndex(resumeIdx)
                                             isSlideshowRunning = true
                                             showViewerOverlay = true
@@ -975,8 +1022,7 @@ fun PhotoAlbumApp() {
                                             transformOrigin = pinchTransformOrigin
                                         }
                                 ) {
-                                    itemsIndexed(
-                                        photoUris,
+                                    itemsIndexed(displayedPhotoUris,
                                         key = { _, uri -> uri.toString() }
                                     ) { index, uri ->
                                         AsyncImage(
@@ -1153,7 +1199,7 @@ fun PhotoAlbumApp() {
                                             selected = gridColumns == count,
                                             onClick = {
                                                 gridColumns = count
-                                                saveInt("grid_columns", count)
+                                                saveInt(gridColumnsPrefKey, count)
                                             },
                                             label = {
                                                 Text(
@@ -1202,6 +1248,24 @@ fun PhotoAlbumApp() {
 
                             // 區塊 3：幻燈片輪播設定
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.slideshow_shuffle_label),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Switch(
+                                        checked = slideshowShuffle,
+                                        onCheckedChange = { checked ->
+                                            slideshowShuffle = checked
+                                            recentShuffleIndices.clear()
+                                            prefs.edit { putBoolean("slideshow_shuffle", checked) }
+                                        }
+                                    )
+                                }
                                 Text(
                                     text = stringResource(R.string.section_slideshow_interval),
                                     style = MaterialTheme.typography.titleSmall
@@ -1648,10 +1712,14 @@ fun PhotoAlbumApp() {
                             TextButton(
                                 onClick = {
                                     prefs.edit { clear() }
-                                    gridColumns = DEFAULT_GRID_COLUMNS
+                                    gridColumns = defaultColsForOrientation
                                     sortNewestFirst = true
                                     selectedFolders = emptySet()
                                     slideshowSeconds = 5
+                                    slideshowShuffle = false
+                                    recentShuffleIndices.clear()
+                                    favoriteUris = emptySet()
+                                    showFavoritesOnly = false
                                     keepScreenOn = true
                                     showPhotoInfo = true
                                     autoStartOnCharge = false
@@ -1792,10 +1860,28 @@ fun PhotoAlbumApp() {
 
                 // 全螢幕無縫大圖與輪播檢視層
                 var wasRunningBeforeZoom by remember { mutableStateOf(false) }
+                externalImageUri?.let { extUri ->
+                    SlideshowViewer(
+                        photoUris = listOf(extUri),
+                        currentIndex = 0,
+                        isSlideshowRunning = false,
+                        showOverlay = showViewerOverlay,
+                        onToggleOverlay = { showViewerOverlay = !showViewerOverlay },
+                        onChangeIndex = {},
+                        onExitViewer = onConsumeExternalImageUri,
+                        showPhotoInfo = showPhotoInfo
+                    )
+                }
+
                 viewerIndex?.let { currentIndex ->
-                    if (photoUris.isNotEmpty() && currentIndex in photoUris.indices) {
+                    if (displayedPhotoUris.isNotEmpty() && currentIndex in displayedPhotoUris.indices) {
+                        val currentUriStr = displayedPhotoUris[currentIndex].toString()
                         SlideshowViewer(
-                            photoUris = photoUris,
+                            photoUris = displayedPhotoUris,
+                            isFavorite = currentUriStr in favoriteUris,
+                            onToggleFavorite = {
+                                favoriteUris = FavoritesStore.toggle(prefs, currentUriStr)
+                            },
                             currentIndex = currentIndex,
                             isSlideshowRunning = isSlideshowRunning,
                             showOverlay = showViewerOverlay,

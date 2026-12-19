@@ -52,3 +52,13 @@ fun computeAnchoredGridTopIndex(
     val rowsAbove = (anchorItemTopPx / approxRowHeightPx).toInt().coerceAtLeast(0)
     return (clampedAnchor - rowsAbove * safeCols).coerceIn(0, totalItems - 1)
 }
+
+const val PREF_GRID_COLUMNS_PORTRAIT = "grid_columns_portrait"
+const val PREF_GRID_COLUMNS_LANDSCAPE = "grid_columns_landscape"
+const val DEFAULT_LANDSCAPE_GRID_COLUMNS = 5
+
+fun gridColumnsPrefKeyForOrientation(isLandscape: Boolean): String =
+    if (isLandscape) PREF_GRID_COLUMNS_LANDSCAPE else PREF_GRID_COLUMNS_PORTRAIT
+
+fun defaultGridColumnsForOrientation(isLandscape: Boolean): Int =
+    if (isLandscape) DEFAULT_LANDSCAPE_GRID_COLUMNS else DEFAULT_GRID_COLUMNS

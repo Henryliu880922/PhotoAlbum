@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -16,7 +18,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
+    private var externalImageUriState by mutableStateOf<Uri?>(null)
+
+    private fun extractImageUri(intent: Intent?): Uri? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        return intent.data ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractImageUri(intent)?.let { externalImageUriState = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        externalImageUriState = extractImageUri(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -59,7 +75,10 @@ class MainActivity : AppCompatActivity() {
             }
 
             key(hasStoragePermission) {
-                PhotoAlbumApp()
+                PhotoAlbumApp(
+                    externalImageUri = externalImageUriState,
+                    onConsumeExternalImageUri = { externalImageUriState = null }
+                )
             }
         }
     }
