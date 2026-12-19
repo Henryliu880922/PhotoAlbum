@@ -17,6 +17,9 @@
     <string name="all_folders">全部資料夾</string>
     <string name="folder_expand_all">全部展開</string>
     <string name="folder_collapse_all">全部收合</string>
+    <string name="folder_photo_count_format">%1$d 張</string>
+    <string name="selected_folders_summary">已選取 %1$d 個資料夾</string>
+    <string name="selected_folders_title_format">已選 %1$d 個資料夾</string>
     <string name="section_grid_columns">版面網格欄數</string>
     <string name="columns_format">%1$d 欄</string>
     <string name="grid_pinch_zoom_hint">提示：在相簿總覽可直接雙指捏合縮放切換欄數（2～8 欄）</string>

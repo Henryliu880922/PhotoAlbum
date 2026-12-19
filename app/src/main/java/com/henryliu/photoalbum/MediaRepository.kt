@@ -67,8 +67,8 @@ object MediaRepository {
     }
 
     @Suppress("DEPRECATION")
-    fun loadImageFolders(context: Context): List<String> {
-        val folders = linkedSetOf<String>()
+    fun loadImageFolderDirectCounts(context: Context): Map<String, Int> {
+        val directCounts = linkedMapOf<String, Int>()
         val isAndroid10Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         val columnName = if (isAndroid10Plus) {
             MediaStore.Images.Media.RELATIVE_PATH
@@ -87,30 +87,26 @@ object MediaRepository {
             while (cursor.moveToNext()) {
                 val rawValue = cursor.getString(colIndex) ?: continue
                 val relativeFolder = if (isAndroid10Plus) {
-                    rawValue.trimEnd('/')
+                    rawValue.trim('/')
                 } else {
                     val parentDir = File(rawValue).parent ?: continue
-                    parentDir.replaceFirst(Regex("^/storage/emulated/\\d+/"), "").trimEnd('/')
+                    parentDir.replaceFirst(Regex("^/storage/emulated/\\d+/"), "").trim('/')
                 }
-
-                if (relativeFolder.isNotBlank()) {
-                    val parts = relativeFolder.split("/")
-                    var currentPath = ""
-                    for (part in parts) {
-                        currentPath = if (currentPath.isEmpty()) part else "$currentPath/$part"
-                        folders.add(currentPath)
-                    }
-                }
+                directCounts[relativeFolder] = (directCounts[relativeFolder] ?: 0) + 1
             }
         }
-        return folders.sorted()
+        return directCounts
+    }
+
+    fun loadImageFolders(context: Context): List<String> {
+        return expandAncestorPaths(loadImageFolderDirectCounts(context).keys.filter { it.isNotBlank() })
     }
 
     @Suppress("DEPRECATION")
     fun loadDeviceImages(
         context: Context,
         newestFirst: Boolean,
-        folderPath: String?,
+        selectedFolders: Set<String>,
         hiddenFolders: Set<String> = emptySet()
     ): List<Uri> {
         val imageList = mutableListOf<Uri>()
@@ -120,48 +116,54 @@ object MediaRepository {
         } else {
             MediaStore.Images.Media.DATA
         }
-        val projection = if (hiddenFolders.isEmpty()) {
-            arrayOf(MediaStore.Images.Media._ID)
-        } else {
+        val normalizedSelected = normalizeSelectedFolders(selectedFolders)
+        val needPathColumn = normalizedSelected.isNotEmpty() || hiddenFolders.isNotEmpty()
+        val projection = if (needPathColumn) {
             arrayOf(MediaStore.Images.Media._ID, pathColumn)
+        } else {
+            arrayOf(MediaStore.Images.Media._ID)
         }
         val orderDirection = if (newestFirst) "DESC" else "ASC"
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} $orderDirection"
 
-        val selection = when {
-            folderPath == null -> null
-            isAndroid10Plus -> "${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?"
-            else -> "${MediaStore.Images.Media.DATA} LIKE ?"
-        }
-        val selectionArgs = when {
-            folderPath == null -> null
-            isAndroid10Plus -> arrayOf("$folderPath/%")
-            else -> arrayOf("%/$folderPath/%")
-        }
-
         context.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             projection,
-            selection,
-            selectionArgs,
+            null,
+            null,
             sortOrder
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
-            val pathColIndex = if (hiddenFolders.isEmpty()) -1 else cursor.getColumnIndex(pathColumn)
+            val pathColIndex = if (needPathColumn) cursor.getColumnIndex(pathColumn) else -1
             while (cursor.moveToNext()) {
                 if (pathColIndex >= 0) {
                     val rawPath = cursor.getString(pathColIndex)
                     val relativeFolder = if (rawPath != null) {
-                        if (isAndroid10Plus) rawPath.trimEnd('/')
-                        else File(rawPath).parent?.replaceFirst(Regex("^/storage/emulated/\\d+/"), "")?.trimEnd('/') ?: ""
+                        if (isAndroid10Plus) rawPath.trim('/')
+                        else File(rawPath).parent?.replaceFirst(Regex("^/storage/emulated/\\d+/"), "")?.trim('/') ?: ""
                     } else ""
                     if (relativeFolder.isNotEmpty() && isPathHidden(relativeFolder, hiddenFolders)) continue
+                    if (normalizedSelected.isNotEmpty() && !isPathSelected(relativeFolder, normalizedSelected)) continue
                 }
                 val id = cursor.getLong(idColumn)
                 imageList.add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id))
             }
         }
         return imageList
+    }
+
+    fun loadDeviceImages(
+        context: Context,
+        newestFirst: Boolean,
+        folderPath: String?,
+        hiddenFolders: Set<String> = emptySet()
+    ): List<Uri> {
+        return loadDeviceImages(
+            context = context,
+            newestFirst = newestFirst,
+            selectedFolders = setOfNotNull(folderPath),
+            hiddenFolders = hiddenFolders
+        )
     }
 
     private fun formatByteSize(bytes: Long): String {

@@ -17,6 +17,9 @@
     <string name="all_folders">All Folders</string>
     <string name="folder_expand_all">Expand All</string>
     <string name="folder_collapse_all">Collapse All</string>
+    <string name="folder_photo_count_format">%1$d photos</string>
+    <string name="selected_folders_summary">%1$d folders selected</string>
+    <string name="selected_folders_title_format">%1$d Folders</string>
     <string name="section_grid_columns">Grid Columns</string>
     <string name="columns_format">%1$d Cols</string>
     <string name="grid_pinch_zoom_hint">Tip: Pinch to zoom on the album grid to change columns (2–8)</string>

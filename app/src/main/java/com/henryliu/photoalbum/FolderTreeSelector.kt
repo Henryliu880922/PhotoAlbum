@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,38 +43,54 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun HierarchicalFolderSelector(
     visibleFolders: List<String>,
-    selectedFolder: String?,
-    onSelectFolder: (String?) -> Unit,
+    selectedFolders: Set<String>,
+    folderPhotoCounts: Map<String, Int>,
+    totalVisiblePhotoCount: Int,
+    onSelectAll: () -> Unit,
+    onToggleFolder: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val expandablePaths = remember(visibleFolders) { collectExpandablePaths(visibleFolders) }
     var expandedPaths by remember {
-        mutableStateOf(selectedFolder?.let { ancestorPathsOf(it) } ?: emptySet())
+        mutableStateOf(selectedFolders.flatMap { ancestorPathsOf(it) }.toSet())
     }
-    LaunchedEffect(selectedFolder) {
-        if (selectedFolder != null) {
-            val ancestors = ancestorPathsOf(selectedFolder)
-            if (ancestors.isNotEmpty()) expandedPaths = expandedPaths + ancestors
-        }
+    LaunchedEffect(selectedFolders) {
+        val ancestors = selectedFolders.flatMap { ancestorPathsOf(it) }.toSet()
+        if (ancestors.isNotEmpty()) expandedPaths = expandedPaths + ancestors
     }
-    val nodes = remember(visibleFolders, expandedPaths) {
-        buildVisibleFolderTree(visibleFolders, expandedPaths)
+    val nodes = remember(visibleFolders, expandedPaths, folderPhotoCounts) {
+        buildVisibleFolderTree(visibleFolders, expandedPaths, folderPhotoCounts)
     }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (expandablePaths.isNotEmpty()) {
-            val allExpanded = expandablePaths.all { it in expandedPaths }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(
-                    onClick = { expandedPaths = if (allExpanded) emptySet() else expandablePaths },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) {
+        if (selectedFolders.isNotEmpty() || expandablePaths.isNotEmpty()) {
+            val allExpanded = expandablePaths.isNotEmpty() && expandablePaths.all { it in expandedPaths }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selectedFolders.isNotEmpty()) {
                     Text(
-                        text = stringResource(
-                            if (allExpanded) R.string.folder_collapse_all else R.string.folder_expand_all
-                        ),
-                        style = MaterialTheme.typography.labelMedium
+                        text = stringResource(R.string.selected_folders_summary, selectedFolders.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
+                if (expandablePaths.isNotEmpty()) {
+                    TextButton(
+                        onClick = { expandedPaths = if (allExpanded) emptySet() else expandablePaths },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (allExpanded) R.string.folder_collapse_all else R.string.folder_expand_all
+                            ),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
                 }
             }
         }
@@ -83,7 +100,7 @@ internal fun HierarchicalFolderSelector(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                val allSelected = selectedFolder == null
+                val allSelected = selectedFolders.isEmpty()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -91,7 +108,7 @@ internal fun HierarchicalFolderSelector(
                             if (allSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                             else Color.Transparent
                         )
-                        .clickable { onSelectFolder(null) }
+                        .clickable { onSelectAll() }
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -101,6 +118,16 @@ internal fun HierarchicalFolderSelector(
                         fontWeight = if (allSelected) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (allSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = stringResource(R.string.folder_photo_count_format, totalVisiblePhotoCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (allSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(end = 8.dp)
                     )
                     if (allSelected) {
                         Icon(
@@ -115,16 +142,23 @@ internal fun HierarchicalFolderSelector(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
                 nodes.forEach { node ->
-                    val isSelected = selectedFolder == node.fullPath
+                    val isDirectlySelected = node.fullPath in selectedFolders
+                    val isInheritedSelected = isPathInheritedSelected(node.fullPath, selectedFolders)
+                    val effectiveSelected = isDirectlySelected || isInheritedSelected
                     val isExpanded = node.fullPath in expandedPaths
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
-                                if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                                else Color.Transparent
+                                when {
+                                    isDirectlySelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                    isInheritedSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                                    else -> Color.Transparent
+                                }
                             )
-                            .clickable { onSelectFolder(node.fullPath) }
+                            .clickable(enabled = !isInheritedSelected) {
+                                onToggleFolder(node.fullPath)
+                            }
                             .padding(start = (6 + node.depth * 20).dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -156,7 +190,7 @@ internal fun HierarchicalFolderSelector(
                                         .size(6.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (isSelected) MaterialTheme.colorScheme.primary
+                                            if (effectiveSelected) MaterialTheme.colorScheme.primary
                                             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                         )
                                 )
@@ -166,28 +200,31 @@ internal fun HierarchicalFolderSelector(
                         Text(
                             text = node.displayName,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (isDirectlySelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = when {
+                                isDirectlySelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                isInheritedSelected -> MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        if (node.hasChildren && !isExpanded) {
-                            Text(
-                                text = "+${node.descendantCount}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(end = 6.dp)
-                            )
-                        }
-                        if (isSelected) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.folder_photo_count_format, node.photoCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (effectiveSelected) {
+                                MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                        Checkbox(
+                            checked = effectiveSelected,
+                            onCheckedChange = null,
+                            enabled = !isInheritedSelected
+                        )
                     }
                 }
             }
@@ -200,12 +237,13 @@ internal fun HierarchicalHiddenFolderList(
     allFolders: List<String>,
     hiddenFolders: Set<String>,
     onToggleHidden: (folderPath: String, hide: Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    folderPhotoCounts: Map<String, Int> = emptyMap()
 ) {
     val expandablePaths = remember(allFolders) { collectExpandablePaths(allFolders) }
     var expandedPaths by remember(allFolders) { mutableStateOf(expandablePaths) }
-    val nodes = remember(allFolders, expandedPaths) {
-        buildVisibleFolderTree(allFolders, expandedPaths)
+    val nodes = remember(allFolders, expandedPaths, folderPhotoCounts) {
+        buildVisibleFolderTree(allFolders, expandedPaths, folderPhotoCounts)
     }
 
     Surface(
@@ -272,6 +310,12 @@ internal fun HierarchicalHiddenFolderList(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = stringResource(R.string.folder_photo_count_format, node.photoCount),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = 8.dp)
                     )
                     Switch(
                         checked = effectiveHidden,

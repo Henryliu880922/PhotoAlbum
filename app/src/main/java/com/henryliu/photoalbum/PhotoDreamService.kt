@@ -83,7 +83,13 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("photo_album_prefs", Context.MODE_PRIVATE) }
 
     val sortNewestFirst = remember { prefs.getBoolean("sort_newest_first", true) }
-    val selectedFolder = remember { prefs.getString("selected_folder", null) }
+    val selectedFolders = remember {
+        resolveSavedSelectedFolders(
+            hasSavedSetKey = prefs.contains("selected_folders"),
+            savedSet = prefs.getStringSet("selected_folders", emptySet()),
+            legacySingle = prefs.getString("selected_folder", null)
+        )
+    }
     val hiddenFolders = remember {
         prefs.getStringSet("hidden_folders", emptySet())?.toSet() ?: emptySet()
     }
@@ -117,13 +123,11 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
 
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.IO) {
-            val direct = scanDirectMediaSnapshot(sortNewestFirst, selectedFolder, hiddenFolders).uris
+            val direct = scanDirectMediaSnapshot(sortNewestFirst, selectedFolders, hiddenFolders).uris
             if (direct.isNotEmpty()) {
                 direct
-            } else if (selectedFolder != null) {
-                MediaRepository.loadDeviceImages(context, sortNewestFirst, selectedFolder)
             } else {
-                MediaRepository.loadDeviceImages(context, sortNewestFirst, null)
+                MediaRepository.loadDeviceImages(context, sortNewestFirst, selectedFolders, hiddenFolders)
             }
         }
         photoUris = loaded

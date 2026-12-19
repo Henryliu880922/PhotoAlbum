@@ -125,7 +125,8 @@ private fun collectAllWatchableDirs(): List<File> {
 internal data class DirectMediaSnapshot(
     val uris: List<Uri>,
     val folders: List<String>,
-    val filePaths: List<String>
+    val filePaths: List<String>,
+    val directFolderCounts: Map<String, Int> = emptyMap()
 )
 
 internal fun scanDirectMediaSnapshot(
@@ -133,9 +134,22 @@ internal fun scanDirectMediaSnapshot(
     selectedFolder: String?,
     hiddenFolders: Set<String> = emptySet()
 ): DirectMediaSnapshot {
+    return scanDirectMediaSnapshot(
+        sortNewestFirst = sortNewestFirst,
+        selectedFolders = setOfNotNull(selectedFolder),
+        hiddenFolders = hiddenFolders
+    )
+}
+
+internal fun scanDirectMediaSnapshot(
+    sortNewestFirst: Boolean,
+    selectedFolders: Set<String> = emptySet(),
+    hiddenFolders: Set<String> = emptySet()
+): DirectMediaSnapshot {
     val externalRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
     val allImageFiles = mutableListOf<File>()
     val folderSet = sortedSetOf<String>()
+    val directFolderCounts = mutableMapOf<String, Int>()
 
     fun resolveRelativeFolder(file: File): String {
         val parentPath = file.parentFile?.absolutePath ?: ""
@@ -158,6 +172,7 @@ internal fun scanDirectMediaSnapshot(
             .forEach { file ->
                 allImageFiles.add(file)
                 val relativeFolder = resolveRelativeFolder(file)
+                directFolderCounts[relativeFolder] = (directFolderCounts[relativeFolder] ?: 0) + 1
                 if (relativeFolder.isNotEmpty()) {
                     folderSet.addAll(expandAncestorPaths(listOf(relativeFolder)))
                 }
@@ -168,10 +183,8 @@ internal fun scanDirectMediaSnapshot(
         val relativeFolder = resolveRelativeFolder(file)
         if (relativeFolder.isNotEmpty() && isPathHidden(relativeFolder, hiddenFolders)) {
             false
-        } else if (selectedFolder == null) {
-            true
         } else {
-            isSameOrSubfolder(relativeFolder, selectedFolder)
+            isPathSelected(relativeFolder, selectedFolders)
         }
     }
 
@@ -184,7 +197,8 @@ internal fun scanDirectMediaSnapshot(
     return DirectMediaSnapshot(
         uris = sortedFiles.map { Uri.fromFile(it) },
         folders = folderSet.toList(),
-        filePaths = allImageFiles.map { it.absolutePath }
+        filePaths = allImageFiles.map { it.absolutePath },
+        directFolderCounts = directFolderCounts
     )
 }
 
@@ -290,7 +304,27 @@ fun PhotoAlbumApp() {
             }
         }
         var sortNewestFirst by remember { mutableStateOf(prefs.getBoolean("sort_newest_first", true)) }
-        var selectedFolder by remember { mutableStateOf(prefs.getString("selected_folder", null)) }
+        var selectedFolders by remember {
+            mutableStateOf(
+                resolveSavedSelectedFolders(
+                    hasSavedSetKey = prefs.contains("selected_folders"),
+                    savedSet = prefs.getStringSet("selected_folders", emptySet()),
+                    legacySingle = prefs.getString("selected_folder", null)
+                )
+            )
+        }
+        var visibleFolderPhotoCounts by remember { mutableStateOf(emptyMap<String, Int>()) }
+        var allFolderPhotoCounts by remember { mutableStateOf(emptyMap<String, Int>()) }
+        var totalVisiblePhotoCount by remember { mutableIntStateOf(0) }
+
+        fun saveSelectedFolders(updated: Set<String>) {
+            val normalized = normalizeSelectedFolders(updated)
+            selectedFolders = normalized
+            prefs.edit {
+                putStringSet("selected_folders", normalized)
+                remove("selected_folder")
+            }
+        }
         var hiddenFolders by remember {
             mutableStateOf(prefs.getStringSet("hidden_folders", emptySet())?.toSet() ?: emptySet())
         }
@@ -439,12 +473,14 @@ fun PhotoAlbumApp() {
                 if (!hasPermission) return
                 coroutineScope.launch {
                     val currentHidden = hiddenFolders
+                    val currentSelected = selectedFolders
                     val snapshot = withContext(Dispatchers.IO) {
-                        scanDirectMediaSnapshot(sortNewestFirst, selectedFolder, currentHidden)
+                        scanDirectMediaSnapshot(sortNewestFirst, currentSelected, currentHidden)
                     }
-                    val msFolders = withContext(Dispatchers.IO) {
-                        MediaRepository.loadImageFolders(context)
+                    val msDirectCounts = withContext(Dispatchers.IO) {
+                        MediaRepository.loadImageFolderDirectCounts(context)
                     }
+                    val msFolders = expandAncestorPaths(msDirectCounts.keys.filter { it.isNotBlank() })
 
                     val allFolders = expandAncestorPaths(snapshot.folders + msFolders)
                     if (allFolders != allDetectedFolders) {
@@ -456,15 +492,34 @@ fun PhotoAlbumApp() {
                         folderList = visibleFolders
                     }
 
-                    val effectiveSelected = if (selectedFolder != null && selectedFolder !in visibleFolders) {
-                        selectedFolder = null
-                        saveString("selected_folder", null)
-                        null
-                    } else {
-                        selectedFolder
+                    val mergedDirectCounts = when {
+                        snapshot.directFolderCounts.values.sum() >= msDirectCounts.values.sum() &&
+                            snapshot.directFolderCounts.isNotEmpty() -> snapshot.directFolderCounts
+                        msDirectCounts.isNotEmpty() -> msDirectCounts
+                        else -> snapshot.directFolderCounts
+                    }
+                    val nextAllCounts = aggregateFolderPhotoCounts(mergedDirectCounts, emptySet())
+                    if (nextAllCounts != allFolderPhotoCounts) {
+                        allFolderPhotoCounts = nextAllCounts
+                    }
+                    val nextVisibleCounts = aggregateFolderPhotoCounts(mergedDirectCounts, currentHidden)
+                    if (nextVisibleCounts != visibleFolderPhotoCounts) {
+                        visibleFolderPhotoCounts = nextVisibleCounts
+                    }
+                    val nextTotalVisible = calculateTotalVisiblePhotoCount(mergedDirectCounts, currentHidden)
+                    if (nextTotalVisible != totalVisiblePhotoCount) {
+                        totalVisiblePhotoCount = nextTotalVisible
                     }
 
-                    val directUris = if (effectiveSelected != selectedFolder) {
+                    val prunedSelected = normalizeSelectedFolders(currentSelected.filter { it in visibleFolders })
+                    val effectiveSelected = if (prunedSelected != currentSelected) {
+                        saveSelectedFolders(prunedSelected)
+                        prunedSelected
+                    } else {
+                        currentSelected
+                    }
+
+                    val directUris = if (effectiveSelected != currentSelected) {
                         withContext(Dispatchers.IO) {
                             scanDirectMediaSnapshot(sortNewestFirst, effectiveSelected, currentHidden).uris
                         }
@@ -476,7 +531,7 @@ fun PhotoAlbumApp() {
                         MediaRepository.loadDeviceImages(
                             context = context,
                             newestFirst = sortNewestFirst,
-                            folderPath = effectiveSelected,
+                            selectedFolders = effectiveSelected,
                             hiddenFolders = currentHidden
                         )
                     }
@@ -525,7 +580,7 @@ fun PhotoAlbumApp() {
                 }
             }
 
-            LaunchedEffect(hasPermission, sortNewestFirst, selectedFolder, hiddenFolders) {
+            LaunchedEffect(hasPermission, sortNewestFirst, selectedFolders, hiddenFolders) {
                 if (hasPermission) {
                     refreshMediaLibrary(syncSystemMediaStore = true)
                 } else {
@@ -533,7 +588,7 @@ fun PhotoAlbumApp() {
                 }
             }
 
-            DisposableEffect(hasPermission, sortNewestFirst, selectedFolder, lifecycleOwner) {
+            DisposableEffect(hasPermission, sortNewestFirst, selectedFolders, lifecycleOwner) {
                 val mainHandler = Handler(Looper.getMainLooper())
                 val fastRefreshRunnable = Runnable {
                     refreshMediaLibrary(syncSystemMediaStore = true)
@@ -649,8 +704,11 @@ fun PhotoAlbumApp() {
                                 actionIconContentColor = albumVisuals.topBarContent
                             ),
                             title = {
-                                val titlePrefix = selectedFolder?.substringAfterLast("/")
-                                    ?: stringResource(R.string.all_photos)
+                                val titlePrefix = when (selectedFolders.size) {
+                                    0 -> stringResource(R.string.all_photos)
+                                    1 -> selectedFolders.first().substringAfterLast("/")
+                                    else -> stringResource(R.string.selected_folders_title_format, selectedFolders.size)
+                                }
                                 Text(
                                     stringResource(
                                         R.string.photo_count_format,
@@ -879,10 +937,16 @@ fun PhotoAlbumApp() {
                                 )
                                 HierarchicalFolderSelector(
                                     visibleFolders = folderList,
-                                    selectedFolder = selectedFolder,
-                                    onSelectFolder = { chosen ->
-                                        selectedFolder = chosen
-                                        saveString("selected_folder", chosen)
+                                    selectedFolders = selectedFolders,
+                                    folderPhotoCounts = visibleFolderPhotoCounts,
+                                    totalVisiblePhotoCount = totalVisiblePhotoCount,
+                                    onSelectAll = {
+                                        saveSelectedFolders(emptySet())
+                                        savedLastIndex = 0
+                                        saveInt("last_viewer_index", 0)
+                                    },
+                                    onToggleFolder = { chosen ->
+                                        saveSelectedFolders(toggleFolderSelection(selectedFolders, chosen))
                                         savedLastIndex = 0
                                         saveInt("last_viewer_index", 0)
                                     }
@@ -941,6 +1005,7 @@ fun PhotoAlbumApp() {
                                         HierarchicalHiddenFolderList(
                                             allFolders = allDetectedFolders,
                                             hiddenFolders = hiddenFolders,
+                                            folderPhotoCounts = allFolderPhotoCounts,
                                             onToggleHidden = { folderPath, hide ->
                                                 val next = if (hide) hiddenFolders + folderPath else hiddenFolders - folderPath
                                                 saveHiddenFolders(next)
@@ -1466,7 +1531,7 @@ fun PhotoAlbumApp() {
                                     prefs.edit { clear() }
                                     gridColumns = DEFAULT_GRID_COLUMNS
                                     sortNewestFirst = true
-                                    selectedFolder = null
+                                    selectedFolders = emptySet()
                                     slideshowSeconds = 5
                                     keepScreenOn = true
                                     showPhotoInfo = true
