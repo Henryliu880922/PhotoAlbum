@@ -31,6 +31,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -261,7 +267,28 @@ fun PhotoAlbumApp() {
 
     key(selectedLangTag) {
         // --- 讀取已儲存的設定值與上次播放位置 ---
-        var gridColumns by remember { mutableIntStateOf(prefs.getInt("grid_columns", 3)) }
+        var gridColumns by remember {
+            mutableIntStateOf(clampGridColumns(prefs.getInt("grid_columns", DEFAULT_GRID_COLUMNS)))
+        }
+        var showGridColumnsBadge by remember { mutableStateOf(false) }
+        var gridBadgeTrigger by remember { mutableIntStateOf(0) }
+        LaunchedEffect(gridBadgeTrigger) {
+            if (gridBadgeTrigger > 0) {
+                showGridColumnsBadge = true
+                kotlinx.coroutines.delay(1100L)
+                showGridColumnsBadge = false
+            }
+        }
+        val gridHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+        val currentOnPinchGridStep by rememberUpdatedState<(Int) -> Unit> { step ->
+            val nextColumns = applyGridColumnStep(gridColumns, step)
+            if (nextColumns != gridColumns) {
+                gridColumns = nextColumns
+                prefs.edit { putInt("grid_columns", nextColumns) }
+                gridHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                gridBadgeTrigger++
+            }
+        }
         var sortNewestFirst by remember { mutableStateOf(prefs.getBoolean("sort_newest_first", true)) }
         var selectedFolder by remember { mutableStateOf(prefs.getString("selected_folder", null)) }
         var hiddenFolders by remember {
@@ -729,28 +756,88 @@ fun PhotoAlbumApp() {
                         }
 
                         else -> {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(gridColumns),
-                                contentPadding = innerPadding,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                                modifier = Modifier.fillMaxSize()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(
+                                                requireUnconsumed = false,
+                                                pass = PointerEventPass.Initial
+                                            )
+                                            var zoomAccumulated = 1f
+                                            var isPinching = false
+                                            do {
+                                                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                                val pressedCount = event.changes.count { it.pressed }
+                                                if (pressedCount >= 2) {
+                                                    val zoomChange = event.calculateZoom()
+                                                    if (zoomChange.isFinite() && zoomChange > 0f && zoomChange != 1f) {
+                                                        isPinching = true
+                                                        zoomAccumulated *= zoomChange
+                                                        val step = resolvePinchGridColumnStep(zoomAccumulated)
+                                                        if (step != 0) {
+                                                            currentOnPinchGridStep(step)
+                                                            zoomAccumulated = 1f
+                                                        }
+                                                    }
+                                                    event.changes.forEach { change ->
+                                                        if (change.positionChanged()) {
+                                                            change.consume()
+                                                        }
+                                                    }
+                                                } else if (isPinching) {
+                                                    event.changes.forEach { it.consume() }
+                                                }
+                                            } while (event.changes.any { it.pressed })
+                                        }
+                                    }
                             ) {
-                                itemsIndexed(
-                                    photoUris,
-                                    key = { _, uri -> uri.toString() }) { index, uri ->
-                                    AsyncImage(
-                                        model = uri,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .aspectRatio(1f)
-                                            .clickable {
-                                                isSlideshowRunning = false
-                                                updateViewerIndex(index)
-                                                showViewerOverlay = true
-                                            }
-                                    )
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(gridColumns),
+                                    contentPadding = innerPadding,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    itemsIndexed(
+                                        photoUris,
+                                        key = { _, uri -> uri.toString() }) { index, uri ->
+                                        AsyncImage(
+                                            model = uri,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .aspectRatio(1f)
+                                                .clickable {
+                                                    isSlideshowRunning = false
+                                                    updateViewerIndex(index)
+                                                    showViewerOverlay = true
+                                                }
+                                        )
+                                    }
+                                }
+
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = showGridColumnsBadge,
+                                    enter = androidx.compose.animation.fadeIn(),
+                                    exit = androidx.compose.animation.fadeOut(),
+                                    modifier = Modifier
+                                        .align(Alignment.TopCenter)
+                                        .padding(top = innerPadding.calculateTopPadding() + 16.dp)
+                                ) {
+                                    Surface(
+                                        color = albumVisuals.overlayBadgeBg,
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+                                        tonalElevation = 4.dp
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.columns_format, gridColumns),
+                                            color = albumVisuals.overlayBadgeText,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -873,8 +960,11 @@ fun PhotoAlbumApp() {
                                     text = stringResource(R.string.section_grid_columns),
                                     style = MaterialTheme.typography.titleSmall
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(2, 3, 4).forEach { count ->
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    GRID_COLUMN_OPTIONS.forEach { count ->
                                         FilterChip(
                                             selected = gridColumns == count,
                                             onClick = {
@@ -892,6 +982,11 @@ fun PhotoAlbumApp() {
                                         )
                                     }
                                 }
+                                Text(
+                                    text = stringResource(R.string.grid_pinch_zoom_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1369,7 +1464,7 @@ fun PhotoAlbumApp() {
                             TextButton(
                                 onClick = {
                                     prefs.edit { clear() }
-                                    gridColumns = 3
+                                    gridColumns = DEFAULT_GRID_COLUMNS
                                     sortNewestFirst = true
                                     selectedFolder = null
                                     slideshowSeconds = 5

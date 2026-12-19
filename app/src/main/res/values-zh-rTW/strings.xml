@@ -19,6 +19,7 @@
     <string name="folder_collapse_all">全部收合</string>
     <string name="section_grid_columns">版面網格欄數</string>
     <string name="columns_format">%1$d 欄</string>
+    <string name="grid_pinch_zoom_hint">提示：在相簿總覽可直接雙指捏合縮放切換欄數（2～8 欄）</string>
     <string name="section_sort_order">照片排序順序</string>
     <string name="sort_newest_first">最新優先</string>
     <string name="sort_oldest_first">最舊優先</string>

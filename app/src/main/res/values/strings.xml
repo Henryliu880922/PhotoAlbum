@@ -19,6 +19,7 @@
     <string name="folder_collapse_all">Collapse All</string>
     <string name="section_grid_columns">Grid Columns</string>
     <string name="columns_format">%1$d Cols</string>
+    <string name="grid_pinch_zoom_hint">Tip: Pinch to zoom on the album grid to change columns (2–8)</string>
     <string name="section_sort_order">Sort Order</string>
     <string name="sort_newest_first">Newest First</string>
     <string name="sort_oldest_first">Oldest First</string>
