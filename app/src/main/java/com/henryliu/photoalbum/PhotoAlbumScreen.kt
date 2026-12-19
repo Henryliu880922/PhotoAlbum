@@ -131,6 +131,15 @@ internal fun scanDirectMediaSnapshot(
     val allImageFiles = mutableListOf<File>()
     val folderSet = sortedSetOf<String>()
 
+    fun resolveRelativeFolder(file: File): String {
+        val parentPath = file.parentFile?.absolutePath ?: ""
+        return if (parentPath.startsWith(externalRoot)) {
+            parentPath.removePrefix(externalRoot).trimEnd('/')
+        } else {
+            (file.parentFile?.name ?: "").trimEnd('/')
+        }
+    }
+
     for (root in getMonitoredRootDirs()) {
         root.walkTopDown()
             .maxDepth(4)
@@ -142,41 +151,21 @@ internal fun scanDirectMediaSnapshot(
             }
             .forEach { file ->
                 allImageFiles.add(file)
-                val parentPath = file.parentFile?.absolutePath ?: ""
-                val relativeFolder = if (parentPath.startsWith(externalRoot)) {
-                    parentPath.removePrefix(externalRoot)
-                } else {
-                    file.parentFile?.name ?: ""
-                }
+                val relativeFolder = resolveRelativeFolder(file)
                 if (relativeFolder.isNotEmpty()) {
-                    folderSet.add(relativeFolder)
+                    folderSet.addAll(expandAncestorPaths(listOf(relativeFolder)))
                 }
             }
     }
 
-    val filteredFiles = if (selectedFolder == null) {
-        if (hiddenFolders.isEmpty()) {
-            allImageFiles
+    val filteredFiles = allImageFiles.filter { file ->
+        val relativeFolder = resolveRelativeFolder(file)
+        if (relativeFolder.isNotEmpty() && isPathHidden(relativeFolder, hiddenFolders)) {
+            false
+        } else if (selectedFolder == null) {
+            true
         } else {
-            allImageFiles.filter { file ->
-                val parentPath = file.parentFile?.absolutePath ?: ""
-                val relativeFolder = if (parentPath.startsWith(externalRoot)) {
-                    parentPath.removePrefix(externalRoot)
-                } else {
-                    file.parentFile?.name ?: ""
-                }
-                relativeFolder !in hiddenFolders
-            }
-        }
-    } else {
-        allImageFiles.filter { file ->
-            val parentPath = file.parentFile?.absolutePath ?: ""
-            val relativeFolder = if (parentPath.startsWith(externalRoot)) {
-                parentPath.removePrefix(externalRoot)
-            } else {
-                file.parentFile?.name ?: ""
-            }
-            relativeFolder == selectedFolder
+            isSameOrSubfolder(relativeFolder, selectedFolder)
         }
     }
 
@@ -430,12 +419,12 @@ fun PhotoAlbumApp() {
                         MediaRepository.loadImageFolders(context)
                     }
 
-                    val allFolders = (snapshot.folders + msFolders).distinct().sorted()
+                    val allFolders = expandAncestorPaths(snapshot.folders + msFolders)
                     if (allFolders != allDetectedFolders) {
                         allDetectedFolders = allFolders
                     }
 
-                    val visibleFolders = allFolders.filter { it !in currentHidden }
+                    val visibleFolders = allFolders.filterNot { isPathHidden(it, currentHidden) }
                     if (visibleFolders != folderList) {
                         folderList = visibleFolders
                     }
@@ -457,15 +446,12 @@ fun PhotoAlbumApp() {
                     }
 
                     val mediaStoreUris = withContext(Dispatchers.IO) {
-                        if (effectiveSelected != null) {
-                            MediaRepository.loadDeviceImages(context, sortNewestFirst, effectiveSelected)
-                        } else if (currentHidden.isEmpty()) {
-                            MediaRepository.loadDeviceImages(context, sortNewestFirst, null)
-                        } else {
-                            visibleFolders.flatMap { folder ->
-                                MediaRepository.loadDeviceImages(context, sortNewestFirst, folder)
-                            }.distinct()
-                        }
+                        MediaRepository.loadDeviceImages(
+                            context = context,
+                            newestFirst = sortNewestFirst,
+                            folderPath = effectiveSelected,
+                            hiddenFolders = currentHidden
+                        )
                     }
 
                     val finalUris = when {
@@ -804,37 +790,16 @@ fun PhotoAlbumApp() {
                                     text = stringResource(R.string.section_folder_source),
                                     style = MaterialTheme.typography.titleSmall
                                 )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    FilterChip(
-                                        selected = selectedFolder == null,
-                                        onClick = {
-                                            selectedFolder = null
-                                    saveHiddenFolders(emptySet())
-                                    showHiddenFoldersManager = false
-                                            saveString("selected_folder", null)
-                                            savedLastIndex = 0
-                                            saveInt("last_viewer_index", 0)
-                                        },
-                                        label = { Text(stringResource(R.string.all_folders)) }
-                                    )
-                                    folderList.forEach { folderPath ->
-                                        FilterChip(
-                                            selected = selectedFolder == folderPath,
-                                            onClick = {
-                                                selectedFolder = folderPath
-                                                saveString("selected_folder", folderPath)
-                                                savedLastIndex = 0
-                                                saveInt("last_viewer_index", 0)
-                                            },
-                                            label = { Text(folderPath) }
-                                        )
+                                HierarchicalFolderSelector(
+                                    visibleFolders = folderList,
+                                    selectedFolder = selectedFolder,
+                                    onSelectFolder = { chosen ->
+                                        selectedFolder = chosen
+                                        saveString("selected_folder", chosen)
+                                        savedLastIndex = 0
+                                        saveInt("last_viewer_index", 0)
                                     }
-                                }
+                                )
 
                                 Spacer(modifier = Modifier.height(4.dp))
 
@@ -886,55 +851,16 @@ fun PhotoAlbumApp() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     } else {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            allDetectedFolders.forEach { folderPath ->
-                                                val isHidden = folderPath in hiddenFolders
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clickable {
-                                                            val next = if (isHidden) {
-                                                                hiddenFolders - folderPath
-                                                            } else {
-                                                                hiddenFolders + folderPath
-                                                            }
-                                                            saveHiddenFolders(next)
-                                                            savedLastIndex = 0
-                                                            saveInt("last_viewer_index", 0)
-                                                        }
-                                                        .padding(vertical = 4.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = folderPath,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = if (isHidden) {
-                                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onSurface
-                                                        },
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                    Switch(
-                                                        checked = isHidden,
-                                                        onCheckedChange = { checked ->
-                                                            val next = if (checked) {
-                                                                hiddenFolders + folderPath
-                                                            } else {
-                                                                hiddenFolders - folderPath
-                                                            }
-                                                            saveHiddenFolders(next)
-                                                            savedLastIndex = 0
-                                                            saveInt("last_viewer_index", 0)
-                                                        }
-                                                    )
-                                                }
+                                        HierarchicalHiddenFolderList(
+                                            allFolders = allDetectedFolders,
+                                            hiddenFolders = hiddenFolders,
+                                            onToggleHidden = { folderPath, hide ->
+                                                val next = if (hide) hiddenFolders + folderPath else hiddenFolders - folderPath
+                                                saveHiddenFolders(next)
+                                                savedLastIndex = 0
+                                                saveInt("last_viewer_index", 0)
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }

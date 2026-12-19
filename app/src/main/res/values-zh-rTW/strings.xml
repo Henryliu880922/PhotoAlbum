@@ -15,6 +15,8 @@
     <string name="auto_saved">自動儲存</string>
     <string name="section_folder_source">資料夾來源（包含子資料夾）</string>
     <string name="all_folders">全部資料夾</string>
+    <string name="folder_expand_all">全部展開</string>
+    <string name="folder_collapse_all">全部收合</string>
     <string name="section_grid_columns">版面網格欄數</string>
     <string name="columns_format">%1$d 欄</string>
     <string name="section_sort_order">照片排序順序</string>

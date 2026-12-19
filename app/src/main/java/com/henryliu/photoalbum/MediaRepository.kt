@@ -110,14 +110,23 @@ object MediaRepository {
     fun loadDeviceImages(
         context: Context,
         newestFirst: Boolean,
-        folderPath: String?
+        folderPath: String?,
+        hiddenFolders: Set<String> = emptySet()
     ): List<Uri> {
         val imageList = mutableListOf<Uri>()
-        val projection = arrayOf(MediaStore.Images.Media._ID)
+        val isAndroid10Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        val pathColumn = if (isAndroid10Plus) {
+            MediaStore.Images.Media.RELATIVE_PATH
+        } else {
+            MediaStore.Images.Media.DATA
+        }
+        val projection = if (hiddenFolders.isEmpty()) {
+            arrayOf(MediaStore.Images.Media._ID)
+        } else {
+            arrayOf(MediaStore.Images.Media._ID, pathColumn)
+        }
         val orderDirection = if (newestFirst) "DESC" else "ASC"
         val sortOrder = "${MediaStore.Images.Media.DATE_ADDED} $orderDirection"
-
-        val isAndroid10Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
         val selection = when {
             folderPath == null -> null
@@ -138,13 +147,18 @@ object MediaRepository {
             sortOrder
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+            val pathColIndex = if (hiddenFolders.isEmpty()) -1 else cursor.getColumnIndex(pathColumn)
             while (cursor.moveToNext()) {
+                if (pathColIndex >= 0) {
+                    val rawPath = cursor.getString(pathColIndex)
+                    val relativeFolder = if (rawPath != null) {
+                        if (isAndroid10Plus) rawPath.trimEnd('/')
+                        else File(rawPath).parent?.replaceFirst(Regex("^/storage/emulated/\\d+/"), "")?.trimEnd('/') ?: ""
+                    } else ""
+                    if (relativeFolder.isNotEmpty() && isPathHidden(relativeFolder, hiddenFolders)) continue
+                }
                 val id = cursor.getLong(idColumn)
-                val contentUri = ContentUris.withAppendedId(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    id
-                )
-                imageList.add(contentUri)
+                imageList.add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id))
             }
         }
         return imageList

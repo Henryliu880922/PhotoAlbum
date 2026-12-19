@@ -15,6 +15,8 @@
     <string name="auto_saved">Auto-saved</string>
     <string name="section_folder_source">Folder Source (Including Subfolders)</string>
     <string name="all_folders">All Folders</string>
+    <string name="folder_expand_all">Expand All</string>
+    <string name="folder_collapse_all">Collapse All</string>
     <string name="section_grid_columns">Grid Columns</string>
     <string name="columns_format">%1$d Cols</string>
     <string name="section_sort_order">Sort Order</string>
