@@ -13,12 +13,11 @@
 /captures
 .externalNativeBuild
 .cxx
-local.properties
-*.jks
+
 # === 簽章金鑰與機密設定（絕對不推上 GitHub） ===
-*.jks
 *.keystore
 local.properties
+*.jks
 
 # === Google Play 上架圖資與本機打包產出 ===
 GooglePlay_Assets/
