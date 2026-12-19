@@ -21,7 +21,7 @@ android {
         applicationId = "com.henryliu.photoalbum"
         minSdk = 28
         targetSdk = 37
-        versionCode = 13
+        versionCode = 14
         versionName = "1.1.0"
         resValue("string", "app_name", "電子相簿")
         buildConfigField("int", "BUILD_NUMBER", "1")

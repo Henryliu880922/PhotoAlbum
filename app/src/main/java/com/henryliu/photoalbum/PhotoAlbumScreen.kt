@@ -951,7 +951,20 @@ fun PhotoAlbumApp() {
                                 LazyVerticalGrid(
                                     state = gridState,
                                     columns = GridCells.Fixed(gridColumns),
-                                    contentPadding = innerPadding,
+                                    contentPadding = PaddingValues(
+            start = maxOf(
+                innerPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+                    .calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
+            ),
+            end = maxOf(
+                innerPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+                    .calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
+            ),
+            top = innerPadding.calculateTopPadding(),
+            bottom = innerPadding.calculateBottomPadding()
+        ),
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                     modifier = Modifier
