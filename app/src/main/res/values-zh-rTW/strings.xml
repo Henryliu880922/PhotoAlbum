@@ -141,5 +141,12 @@
     <string name="cd_favorites_filter">篩選最愛</string>
     <string name="cd_toggle_favorite">切換最愛</string>
     <string name="slideshow_shuffle_label">隨機洗牌播放</string>
+    <string name="face_focus_title">人臉置中</string>
+    <string name="face_focus_desc">縮圖與輪播放大時以人臉為中心，避免把頭切掉（只在手機上分析，不會上傳照片）</string>
+    <string name="face_detect_mode_label">偵測方式</string>
+    <string name="face_detect_standard">標準</string>
+    <string name="face_detect_enhanced">加強</string>
+    <string name="face_detect_standard_desc">手機內建偵測，省電、不佔空間，主要偵測正臉</string>
+    <string name="face_detect_enhanced_desc">側臉也抓得到；第一次使用時由 Google Play 服務下載辨識模型，下載完成前暫用標準方式</string>
 </resources>
 

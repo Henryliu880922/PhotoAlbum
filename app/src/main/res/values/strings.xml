@@ -141,4 +141,11 @@
     <string name="cd_favorites_filter">Favorites filter</string>
     <string name="cd_toggle_favorite">Toggle favorite</string>
     <string name="slideshow_shuffle_label">Shuffle slideshow</string>
+    <string name="face_focus_title">Face centering</string>
+    <string name="face_focus_desc">Keep faces in the middle of thumbnails and slideshow zoom so heads don\'t get cut off (analysed on your device, photos are never uploaded)</string>
+    <string name="face_detect_mode_label">Detection</string>
+    <string name="face_detect_standard">Standard</string>
+    <string name="face_detect_enhanced">Enhanced</string>
+    <string name="face_detect_standard_desc">Built into your phone. Saves battery and space, mainly finds front-facing faces</string>
+    <string name="face_detect_enhanced_desc">Also finds faces in profile. Google Play services downloads the model on first use; Standard is used until it\'s ready</string>
 </resources>

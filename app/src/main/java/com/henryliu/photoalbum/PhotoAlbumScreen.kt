@@ -443,6 +443,10 @@ fun PhotoAlbumApp(
         )
         var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) }
         var festivalAutoEnabled by remember { mutableStateOf(prefs.getBoolean("festival_auto_theme", false)) }
+        var faceFocusEnabled by remember { mutableStateOf(prefs.getBoolean(FaceFocusSettings.KEY_ENABLED, false)) }
+        var faceDetectMode by remember {
+            mutableStateOf(FaceDetectMode.fromKey(prefs.getString(FaceFocusSettings.KEY_MODE, null)))
+        }
         val today by rememberToday()
         // 實際套用的主題：開啟節慶自動切換且今天是節慶時改用節慶主題，否則維持使用者選的主題
         val effectiveThemeMode = remember(themeMode, festivalAutoEnabled, today) {
@@ -1115,10 +1119,16 @@ fun PhotoAlbumApp(
                                     itemsIndexed(displayedPhotoUris,
                                         key = { _, uri -> uri.toString() }
                                     ) { index, uri ->
+                                        // 人臉置中：裁成正方形時以人臉為中心（關閉或沒有人臉時維持中央裁切）
+                                        val faceFocus = rememberFaceFocus(uri, faceFocusEnabled, faceDetectMode)
+                                        val cropBias = faceFocus?.let { FaceFocusMath.cropBias(it, containerAspect = 1f) }
+                                        val biasX by animateFloatAsState(cropBias?.horizontal ?: 0f, label = "FaceCropX")
+                                        val biasY by animateFloatAsState(cropBias?.vertical ?: 0f, label = "FaceCropY")
                                         AsyncImage(
                                             model = uri,
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
+                                            alignment = androidx.compose.ui.BiasAlignment(biasX, biasY),
                                             modifier = Modifier
                                                 .animateItem()
                                                 .aspectRatio(1f)
@@ -1443,6 +1453,67 @@ fun PhotoAlbumApp(
                                         saveBoolean("show_photo_info", it)
                                     }
                                 )
+                            }
+
+                            // 人臉置中：縮圖與輪播運鏡以人臉為中心（全程在手機上偵測，不上傳照片）
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.face_focus_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.face_focus_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = faceFocusEnabled,
+                                    onCheckedChange = {
+                                        faceFocusEnabled = it
+                                        saveBoolean(FaceFocusSettings.KEY_ENABLED, it)
+                                    }
+                                )
+                            }
+                            if (faceFocusEnabled) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.face_detect_mode_label),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FaceDetectMode.entries.forEach { mode ->
+                                            FilterChip(
+                                                selected = faceDetectMode == mode,
+                                                onClick = {
+                                                    faceDetectMode = mode
+                                                    saveString(FaceFocusSettings.KEY_MODE, mode.key)
+                                                },
+                                                label = {
+                                                    Text(
+                                                        stringResource(
+                                                            if (mode == FaceDetectMode.STANDARD) R.string.face_detect_standard
+                                                            else R.string.face_detect_enhanced
+                                                        )
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = stringResource(
+                                            if (faceDetectMode == FaceDetectMode.STANDARD) R.string.face_detect_standard_desc
+                                            else R.string.face_detect_enhanced_desc
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
 
                             HorizontalDivider()
@@ -1838,6 +1909,8 @@ fun PhotoAlbumApp(
                                     nightSleepShowClock = true
                                     themeMode = 0
                                     festivalAutoEnabled = false
+                                    faceFocusEnabled = false
+                                    faceDetectMode = FaceDetectMode.STANDARD
                                     savedLastIndex = 0
                                     applyAppLanguage(context, "system")
                                     selectedLangTag = "system"
@@ -1983,7 +2056,9 @@ fun PhotoAlbumApp(
                         onToggleOverlay = { showViewerOverlay = !showViewerOverlay },
                         onChangeIndex = {},
                         onExitViewer = onConsumeExternalImageUri,
-                        showPhotoInfo = showPhotoInfo
+                        showPhotoInfo = showPhotoInfo,
+                        faceFocusEnabled = faceFocusEnabled,
+                        faceDetectMode = faceDetectMode
                     )
                 }
 
@@ -2010,6 +2085,8 @@ fun PhotoAlbumApp(
                             isNightSleepActive = isNightSleepActive,
                             showNightSleepClock = nightSleepShowClock,
                             showPhotoInfo = showPhotoInfo,
+                            faceFocusEnabled = faceFocusEnabled,
+                            faceDetectMode = faceDetectMode,
                             onZoomStateChanged = { zoomed ->
                                 if (zoomed) {
                                     if (isSlideshowRunning) {

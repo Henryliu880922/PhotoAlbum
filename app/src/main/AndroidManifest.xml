@@ -10,6 +10,13 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <!-- ML Kit 會自動併入網路權限（僅用於使用統計回報），移除後 App 無法連上網路、不會上傳任何資料 -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+    <!-- 保留 ACCESS_NETWORK_STATE（只能查看網路狀態，無法連網）：ML Kit 會排程需要網路的背景工作，
+         Android 14 起缺少此權限會拋出 SecurityException 導致閃退 -->
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -20,6 +27,11 @@
         android:supportsRtl="true"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.PhotoAlbum">
+
+        <!-- 安裝 App 時就請 Google Play 服務先下載人臉偵測模型，「加強」模式開啟後可直接使用 -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="face" />
 
         <activity
             android:name=".MainActivity"

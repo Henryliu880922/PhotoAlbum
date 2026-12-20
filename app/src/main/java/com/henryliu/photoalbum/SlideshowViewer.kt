@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
@@ -182,7 +183,9 @@ fun SlideshowViewer(
     showPhotoInfo: Boolean = true,
     onZoomStateChanged: (Boolean) -> Unit = {},
     isFavorite: Boolean = false,
-    onToggleFavorite: (() -> Unit)? = null
+    onToggleFavorite: (() -> Unit)? = null,
+    faceFocusEnabled: Boolean = false,
+    faceDetectMode: FaceDetectMode = FaceDetectMode.STANDARD
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -454,8 +457,10 @@ fun SlideshowViewer(
             val panDirection = remember(targetUri) {
                 if (targetUri.hashCode() % 2 == 0) 1f else -1f
             }
+            // 人臉置中：有偵測到人臉時，緩慢放大改以人臉為中心，並取消左右平移以免偏離人臉
+            val faceFocus = rememberFaceFocus(targetUri, faceFocusEnabled, faceDetectMode)
             val translationX by animateFloatAsState(
-                targetValue = if (startKenBurns && isSlideshowRunning) 18f * panDirection else 0f,
+                targetValue = if (startKenBurns && isSlideshowRunning && faceFocus == null) 18f * panDirection else 0f,
                 animationSpec = tween(durationMillis = 6000, easing = FastOutSlowInEasing),
                 label = "KenBurnsPanX"
             )
@@ -474,6 +479,10 @@ fun SlideshowViewer(
                     .fillMaxSize()
                     .graphicsLayer {
                         val effectiveScale = if (isZoomed) userScale else scale
+                        if (!isZoomed && faceFocus != null && size.width > 0f && size.height > 0f) {
+                            val pivot = FaceFocusMath.fitPivot(faceFocus, size.width / size.height)
+                            transformOrigin = TransformOrigin(pivot.x, pivot.y)
+                        }
                         scaleX = effectiveScale
                         scaleY = effectiveScale
                         this.translationX = if (isZoomed) userOffset.x else translationX
