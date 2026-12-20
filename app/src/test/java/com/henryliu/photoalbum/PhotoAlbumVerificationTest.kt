@@ -75,12 +75,12 @@ class PhotoAlbumVerificationTest {
         }
         val content = gradleFile.readText(Charsets.UTF_8)
         assertTrue("Missing applicationId", content.contains("applicationId = \"com.henryliu.photoalbum\""))
-        // 版號統一記在 gradle/libs.versions.toml（README 標章也讀這裡）
-        assertTrue("versionCode should come from version catalog", content.contains("libs.versions.appVersionCode"))
-        assertTrue("versionName should come from version catalog", content.contains("libs.versions.appVersionName"))
+        // 版號統一記在專案根目錄的 version.toml（README 標章也讀這裡）
+        assertTrue("versionCode should come from version.toml", content.contains("appVersion(\"appVersionCode\")"))
+        assertTrue("versionName should come from version.toml", content.contains("appVersion(\"appVersionName\")"))
         val projectDir = gradleFile.absoluteFile.parentFile?.parentFile ?: File(".")
-        val catalog = File(projectDir, "gradle/libs.versions.toml").let {
-            if (it.exists()) it else File("gradle/libs.versions.toml")
+        val catalog = File(projectDir, "version.toml").let {
+            if (it.exists()) it else File("version.toml")
         }.readText(Charsets.UTF_8)
         assertTrue("Invalid appVersionCode", Regex("(?m)^appVersionCode\\s*=\\s*\"\\d+\"").containsMatchIn(catalog))
         assertTrue("Invalid appVersionName", Regex("(?m)^appVersionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(catalog))

@@ -12,17 +12,32 @@ val localProps = Properties().apply {
     }
 }
 
+// App 版號記在專案根目錄的 version.toml（README 的 Google Play 標章也讀這個檔）
+val versionToml: String = providers
+    .fileContents(rootProject.layout.projectDirectory.file("version.toml"))
+    .asText
+    .get()
+
+fun appVersion(key: String): String =
+    Regex("""(?m)^$key\s*=\s*"([^"]+)"""").find(versionToml)?.groupValues?.get(1)
+        ?: error("version.toml 缺少 $key")
+
 android {
     namespace = "com.henryliu.photoalbum"
     ndkVersion = "30.0.16248370"
-    compileSdk = 37
+    // Compose BOM 2026.12.00 要求 compileSdk 至少 37.1（只影響編譯可用的 API，不影響 targetSdk/minSdk）
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.henryliu.photoalbum"
         minSdk = 28
         targetSdk = 37
-        versionCode = libs.versions.appVersionCode.get().toInt()
-        versionName = libs.versions.appVersionName.get()
+        versionCode = appVersion("appVersionCode").toInt()
+        versionName = appVersion("appVersionName")
         resValue("string", "app_name", "電子相簿")
         buildConfigField("int", "BUILD_NUMBER", "1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -97,6 +112,7 @@ dependencies {
     testImplementation(libs.androidx.ui.test.manifest)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

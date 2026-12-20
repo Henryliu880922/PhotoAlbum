@@ -63,14 +63,71 @@ class GridColumnUtilsTest {
     }
 
     @Test
-    fun computeAnchoredGridTopIndex_keepsTargetNearSameVerticalPosition() {
-        assertEquals(0, computeAnchoredGridTopIndex(0, 0, 1080, 6, 500))
-        assertEquals(0, computeAnchoredGridTopIndex(10, 200, 1080, 6, 0))
+    fun gridCellSize_roundTripsWithAvailableWidth() {
+        // 4 欄、間距 2px、每格 268px → 可用寬度 1078px
+        assertEquals(1078f, gridAvailableWidthPx(268f, 4, 2f), 0.001f)
+        assertEquals(268f, gridCellSizePx(1078f, 4, 2f), 0.001f)
+        // 換成 3 欄：(1078 - 4) / 3
+        assertEquals(358f, gridCellSizePx(1078f, 3, 2f), 0.001f)
+    }
 
-        // 1080px 寬、6 欄時每列約 180px；原本在第 900px（約第 5 列）的第 100 張，頂部應對齊到第 70 張
-        assertEquals(70, computeAnchoredGridTopIndex(100, 900, 1080, 6, 500))
+    @Test
+    fun computeAnchoredGridScroll_keepsAnchorPhotoUnderFinger() {
+        // 4 欄：每格 268px、列距 270px；第 41 張在第 10 列（頂端 2700px）
+        // 手指在 y=1000、照片正中央 → 照片頂端應落在 1000 - 134 = 866px
+        val target = computeAnchoredGridScroll(
+            anchorItemIndex = 41,
+            anchorFractionY = 0.5f,
+            fingerYInContentPx = 1000f,
+            availableWidthPx = 1078f,
+            spacingPx = 2f,
+            nextColumns = 4,
+            totalItems = 500
+        )
+        assertEquals(GridScrollTarget(24, 214), target)
+        assertEquals(866f, anchorTopOnScreen(41, target, 1078f, 2f, 4), 0.5f)
+    }
 
-        // 接近頂部時不低於 0
-        assertEquals(0, computeAnchoredGridTopIndex(5, 400, 1080, 6, 500))
+    @Test
+    fun computeAnchoredGridScroll_preservesFingerPositionAcrossColumnCounts() {
+        for (cols in MIN_GRID_COLUMNS..MAX_GRID_COLUMNS) {
+            for (fraction in listOf(0f, 0.25f, 0.8f, 1f)) {
+                val fingerY = 1200f
+                val target = computeAnchoredGridScroll(300, fraction, fingerY, 1078f, 2f, cols, 1000)
+                val cell = gridCellSizePx(1078f, cols, 2f)
+                val expectedTop = fingerY - fraction * cell
+                assertEquals(
+                    "cols=$cols fraction=$fraction",
+                    expectedTop,
+                    anchorTopOnScreen(300, target, 1078f, 2f, cols),
+                    0.5f
+                )
+                assertEquals(0, target.index % cols)
+            }
+        }
+    }
+
+    @Test
+    fun computeAnchoredGridScroll_clampsNearTopAndInvalidInput() {
+        // 第 2 張在第 0 列，手指偏下：不能捲到負值，停在最頂端
+        assertEquals(GridScrollTarget(0, 0), computeAnchoredGridScroll(2, 0.5f, 800f, 1078f, 2f, 3, 100))
+        assertEquals(GridScrollTarget(0, 0), computeAnchoredGridScroll(10, 0.5f, 100f, 1078f, 2f, 3, 0))
+        assertEquals(GridScrollTarget(0, 0), computeAnchoredGridScroll(10, 0.5f, 100f, 0f, 2f, 3, 100))
+        // 比例超出範圍會被限制在 0～1，NaN 視為正中央
+        assertEquals(
+            computeAnchoredGridScroll(300, 1f, 600f, 1078f, 2f, 3, 1000),
+            computeAnchoredGridScroll(300, 5f, 600f, 1078f, 2f, 3, 1000)
+        )
+        assertEquals(
+            computeAnchoredGridScroll(300, 0.5f, 600f, 1078f, 2f, 3, 1000),
+            computeAnchoredGridScroll(300, Float.NaN, 600f, 1078f, 2f, 3, 1000)
+        )
+    }
+
+    /** 模擬 LazyVerticalGrid：捲到 target 後，第 [anchor] 張照片頂端在內容區的 Y 座標。 */
+    private fun anchorTopOnScreen(anchor: Int, target: GridScrollTarget, width: Float, spacing: Float, cols: Int): Float {
+        val pitch = gridCellSizePx(width, cols, spacing) + spacing
+        val scrolled = (target.index / cols) * pitch + target.offsetPx
+        return (anchor / cols) * pitch - scrolled
     }
 }

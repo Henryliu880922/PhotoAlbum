@@ -7,17 +7,17 @@ TOOLS_DIR="$HOME/.local/share/android-tools"
 BUNDLETOOL_ALL="$TOOLS_DIR/bundletool-all-1.18.3.jar"
 cd "$PROJECT_DIR"
 
-# 版號統一記在 gradle/libs.versions.toml（README 標章也讀這裡）
+# 版號統一記在專案根目錄的 version.toml（README 標章也讀這裡）
 VERSION_NAME=$(python3 -c '
 import re
-t = open("gradle/libs.versions.toml", encoding="utf-8").read()
+t = open("version.toml", encoding="utf-8").read()
 m = re.search(r"^appVersionName\s*=\s*\"([^\"]+)\"", t, re.M)
 print(m.group(1))
 ')
 
 VERSION_CODE=$(python3 -c '
 import re
-t = open("gradle/libs.versions.toml", encoding="utf-8").read()
+t = open("version.toml", encoding="utf-8").read()
 m = re.search(r"^appVersionCode\s*=\s*\"(\d+)\"", t, re.M)
 print(m.group(1))
 ')

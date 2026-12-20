@@ -37,20 +37,54 @@ fun computePinchPreviewScale(accumulatedZoom: Float, currentColumns: Int): Float
     }
 }
 
-fun computeAnchoredGridTopIndex(
+/** 切換欄數後要捲動到的位置：第 [index] 張所在列的頂端再往下捲 [offsetPx]。 */
+data class GridScrollTarget(val index: Int, val offsetPx: Int)
+
+/** 依舊版面的格子寬度與欄數，反推格子可用的總寬度（不含左右內距）。 */
+fun gridAvailableWidthPx(cellSizePx: Float, columns: Int, spacingPx: Float): Float {
+    val cols = clampGridColumns(columns)
+    return cellSizePx * cols + spacingPx * (cols - 1)
+}
+
+/** 正方形格子在指定欄數下的邊長。 */
+fun gridCellSizePx(availableWidthPx: Float, columns: Int, spacingPx: Float): Float {
+    val cols = clampGridColumns(columns)
+    return ((availableWidthPx - spacingPx * (cols - 1)) / cols).coerceAtLeast(1f)
+}
+
+/**
+ * 計算切換欄數後的捲動位置，讓手指下那張照片在新版面中仍停在手指位置。
+ *
+ * @param anchorItemIndex 手指下那張照片的索引
+ * @param anchorFractionY 手指落在那張照片內的垂直比例（0 = 頂端，1 = 底端）
+ * @param fingerYInContentPx 手指在格線內容區（扣除上方內距後）的 Y 座標
+ */
+fun computeAnchoredGridScroll(
     anchorItemIndex: Int,
-    anchorItemTopPx: Int,
-    viewportWidthPx: Int,
+    anchorFractionY: Float,
+    fingerYInContentPx: Float,
+    availableWidthPx: Float,
+    spacingPx: Float,
     nextColumns: Int,
     totalItems: Int
-): Int {
-    if (totalItems <= 0 || anchorItemIndex <= 0) return 0
-    val clampedAnchor = anchorItemIndex.coerceIn(0, totalItems - 1)
-    val safeCols = clampGridColumns(nextColumns)
-    if (viewportWidthPx <= 0 || anchorItemTopPx <= 0) return clampedAnchor
-    val approxRowHeightPx = (viewportWidthPx.toFloat() / safeCols).coerceAtLeast(1f)
-    val rowsAbove = (anchorItemTopPx / approxRowHeightPx).toInt().coerceAtLeast(0)
-    return (clampedAnchor - rowsAbove * safeCols).coerceIn(0, totalItems - 1)
+): GridScrollTarget {
+    if (totalItems <= 0 || availableWidthPx <= 0f) return GridScrollTarget(0, 0)
+    val cols = clampGridColumns(nextColumns)
+    val anchor = anchorItemIndex.coerceIn(0, totalItems - 1)
+    val fraction = if (anchorFractionY.isFinite()) anchorFractionY.coerceIn(0f, 1f) else 0.5f
+    val fingerY = if (fingerYInContentPx.isFinite()) fingerYInContentPx else 0f
+
+    val cell = gridCellSizePx(availableWidthPx, cols, spacingPx)
+    val pitch = cell + spacingPx
+    val anchorRowTop = (anchor / cols) * pitch
+    val desiredTopOnScreen = fingerY - fraction * cell
+    val scrollPos = anchorRowTop - desiredTopOnScreen
+    if (scrollPos <= 0f) return GridScrollTarget(0, 0)
+
+    val firstRow = (scrollPos / pitch).toInt()
+    val offset = Math.round(scrollPos - firstRow * pitch)
+    val firstIndex = (firstRow * cols).coerceIn(0, totalItems - 1)
+    return GridScrollTarget(firstIndex, offset.coerceAtLeast(0))
 }
 
 const val PREF_GRID_COLUMNS_PORTRAIT = "grid_columns_portrait"

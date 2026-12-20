@@ -316,9 +316,10 @@ fun PhotoAlbumApp(
         var pinchPreviewScale by remember { mutableFloatStateOf(1f) }
         var pinchTransformOrigin by remember { mutableStateOf(TransformOrigin.Center) }
         var gridContainerSize by remember { mutableStateOf(IntSize.Zero) }
-        var pendingGridAnchorIndex: Int? by remember { mutableStateOf(null) }
+        var pendingGridScroll: GridScrollTarget? by remember { mutableStateOf(null) }
         val gridState = rememberLazyGridState()
         val currentGridColumns by rememberUpdatedState(gridColumns)
+        val gridSpacingPx = with(androidx.compose.ui.platform.LocalDensity.current) { 2.dp.toPx() }
 
         LaunchedEffect(gridBadgeTrigger, isPinchingGrid) {
             if (isPinchingGrid) {
@@ -329,10 +330,10 @@ fun PhotoAlbumApp(
                 showGridColumnsBadge = false
             }
         }
-        LaunchedEffect(gridColumns, pendingGridAnchorIndex) {
-            val targetIndex = pendingGridAnchorIndex ?: return@LaunchedEffect
-            gridState.scrollToItem(targetIndex)
-            pendingGridAnchorIndex = null
+        LaunchedEffect(gridColumns, pendingGridScroll) {
+            val target = pendingGridScroll ?: return@LaunchedEffect
+            gridState.scrollToItem(target.index, target.offsetPx)
+            pendingGridScroll = null
         }
 
         val gridHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -341,33 +342,43 @@ fun PhotoAlbumApp(
             if (nextColumns != gridColumns) {
                 val layoutInfo = gridState.layoutInfo
                 val totalItems = layoutInfo.totalItemsCount
-                val isAtTop = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
-                if (!isAtTop && totalItems > 0 && layoutInfo.visibleItemsInfo.isNotEmpty()) {
-                    val visibleItems = layoutInfo.visibleItemsInfo
+                val visibleItems = layoutInfo.visibleItemsInfo
+                if (totalItems > 0 && visibleItems.isNotEmpty()) {
                     val topPaddingPx = layoutInfo.beforeContentPadding.toFloat()
-                    val anchorItem = if (centroid != Offset.Unspecified) {
-                        val contentY = centroid.y - topPaddingPx
-                        visibleItems.firstOrNull { item ->
-                            val left = item.offset.x.toFloat()
-                            val top = item.offset.y.toFloat()
-                            centroid.x >= left && centroid.x <= left + item.size.width &&
-                                contentY >= top && contentY <= top + item.size.height
-                        } ?: visibleItems.minByOrNull { item ->
-                            val cx = item.offset.x + item.size.width / 2f
-                            val cy = item.offset.y + item.size.height / 2f
-                            val dx = cx - centroid.x
-                            val dy = cy - contentY
-                            dx * dx + dy * dy
-                        }
+                    // 手指在格線內容區的位置（預覽縮放會移動畫面，先換算回未縮放的版面座標）
+                    val fingerX: Float
+                    val fingerY: Float
+                    if (centroid != Offset.Unspecified) {
+                        val scale = pinchPreviewScale.takeIf { it.isFinite() && it > 0f } ?: 1f
+                        val pivotX = pinchTransformOrigin.pivotFractionX * gridContainerSize.width
+                        val pivotY = pinchTransformOrigin.pivotFractionY * gridContainerSize.height
+                        fingerX = pivotX + (centroid.x - pivotX) / scale
+                        fingerY = pivotY + (centroid.y - pivotY) / scale - topPaddingPx
                     } else {
-                        visibleItems.getOrNull(visibleItems.size / 2)
+                        fingerX = layoutInfo.viewportSize.width / 2f
+                        fingerY = layoutInfo.viewportSize.height / 2f - topPaddingPx
                     }
-                    if (anchorItem != null) {
-                        val widthPx = gridContainerSize.width.takeIf { it > 0 } ?: layoutInfo.viewportSize.width
-                        pendingGridAnchorIndex = computeAnchoredGridTopIndex(
+                    val anchorItem = visibleItems.firstOrNull { item ->
+                        val left = item.offset.x.toFloat()
+                        val top = item.offset.y.toFloat()
+                        fingerX >= left && fingerX <= left + item.size.width &&
+                            fingerY >= top && fingerY <= top + item.size.height
+                    } ?: visibleItems.minByOrNull { item ->
+                        val dx = item.offset.x + item.size.width / 2f - fingerX
+                        val dy = item.offset.y + item.size.height / 2f - fingerY
+                        dx * dx + dy * dy
+                    }
+                    if (anchorItem != null && anchorItem.size.height > 0) {
+                        pendingGridScroll = computeAnchoredGridScroll(
                             anchorItemIndex = anchorItem.index,
-                            anchorItemTopPx = anchorItem.offset.y,
-                            viewportWidthPx = widthPx,
+                            anchorFractionY = (fingerY - anchorItem.offset.y) / anchorItem.size.height,
+                            fingerYInContentPx = fingerY,
+                            availableWidthPx = gridAvailableWidthPx(
+                                cellSizePx = anchorItem.size.width.toFloat(),
+                                columns = gridColumns,
+                                spacingPx = gridSpacingPx
+                            ),
+                            spacingPx = gridSpacingPx,
                             nextColumns = nextColumns,
                             totalItems = totalItems
                         )
@@ -1032,8 +1043,9 @@ fun PhotoAlbumApp(
                                                         val centroid = event.calculateCentroid(useCurrent = true)
                                                         if (!hasOrigin && centroid != Offset.Unspecified && gridContainerSize.width > 0 && gridContainerSize.height > 0) {
                                                             pinchTransformOrigin = TransformOrigin(
-                                                                pivotFractionX = (centroid.x / gridContainerSize.width.toFloat()).coerceIn(0.1f, 0.9f),
-                                                                pivotFractionY = (centroid.y / gridContainerSize.height.toFloat()).coerceIn(0.1f, 0.9f)
+                                                                // 以手指位置為縮放中心，預覽時手指下的照片不會偏移
+                                                                pivotFractionX = (centroid.x / gridContainerSize.width.toFloat()).coerceIn(0f, 1f),
+                                                                pivotFractionY = (centroid.y / gridContainerSize.height.toFloat()).coerceIn(0f, 1f)
                                                             )
                                                             hasOrigin = true
                                                         }
@@ -1511,14 +1523,16 @@ fun PhotoAlbumApp(
                             }
 
                             if (nightSleepEnabled) {
+                                // 從 Compose 的 Configuration 讀語系，切換語言時會即時重組
+                                val timeLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0)
                                 val startFormatted = String.format(
-                                    java.util.Locale.getDefault(),
+                                    timeLocale,
                                     "%02d:%02d",
                                     nightSleepStartHour,
                                     nightSleepStartMinute
                                 )
                                 val endFormatted = String.format(
-                                    java.util.Locale.getDefault(),
+                                    timeLocale,
                                     "%02d:%02d",
                                     nightSleepEndHour,
                                     nightSleepEndMinute
