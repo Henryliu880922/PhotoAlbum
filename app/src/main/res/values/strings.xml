@@ -52,6 +52,17 @@
     <string name="theme_desc_nordic_blue">Minimalist Nordic mist-blue tones with soft rounded photo cards.</string>
     <string name="theme_desc_vintage_film">Nostalgic parchment backdrop with classic instant-film borders and amber clock badges.</string>
     <string name="theme_desc_oled_black">True #000000 pitch-black theater mode for borderless OLED display and battery saving.</string>
+    <string name="theme_christmas">Christmas</string>
+    <string name="theme_lunar_new_year">Lunar New Year</string>
+    <string name="theme_mid_autumn">Mid-Autumn Night</string>
+    <string name="theme_halloween">Halloween</string>
+    <string name="theme_desc_christmas">Pine-green header, Christmas-red frame and golden plaque buttons on a warm cream canvas.</string>
+    <string name="theme_desc_lunar_new_year">Vermilion header with golden photo borders and red-gold plaque buttons to welcome the new year.</string>
+    <string name="theme_desc_mid_autumn">Night-sky blue with moonlight-gold capsule buttons and soft rounded frames.</string>
+    <string name="theme_desc_halloween">Deep purple night with pumpkin-orange neon outlines for a playful Halloween look.</string>
+    <string name="festival_auto_title">Automatic holiday themes</string>
+    <string name="festival_auto_desc">Switches to a holiday theme during Christmas (Dec 1–26), Lunar New Year (7 days before the eve to the Lantern Festival), Mid-Autumn (3 days before to the day) and Halloween (Oct 24–31), then returns to your chosen theme.</string>
+    <string name="festival_auto_active">Current holiday: %1$s (applied automatically)</string>
     <string name="manage_permissions_system">Manage Photo Permissions in System Settings</string>
     <string name="reset_all_settings">Reset All Default Settings</string>
     <string name="section_language">App Language</string>

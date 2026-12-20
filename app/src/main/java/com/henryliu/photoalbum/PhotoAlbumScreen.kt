@@ -442,6 +442,12 @@ fun PhotoAlbumApp(
             endMinute = nightSleepEndMinute
         )
         var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) }
+        var festivalAutoEnabled by remember { mutableStateOf(prefs.getBoolean("festival_auto_theme", false)) }
+        val today by rememberToday()
+        // 實際套用的主題：開啟節慶自動切換且今天是節慶時改用節慶主題，否則維持使用者選的主題
+        val effectiveThemeMode = remember(themeMode, festivalAutoEnabled, today) {
+            FestivalCalendar.resolveThemeMode(themeMode, festivalAutoEnabled, today)
+        }
         var showWelcomeGuide by remember {
             mutableStateOf(!prefs.getBoolean("has_seen_welcome_guide", false))
         }
@@ -451,13 +457,13 @@ fun PhotoAlbumApp(
         fun saveBoolean(key: String, value: Boolean) = prefs.edit { putBoolean(key, value) }
         fun saveString(key: String, value: String?) = prefs.edit { putString(key, value) }
 
-        val useDarkTheme = when (themeMode) {
+        val useDarkTheme = when (effectiveThemeMode) {
             1 -> false
             2 -> true
             else -> isSystemInDarkTheme()
         }
 
-        PhotoAlbumTheme(themeMode = themeMode, darkTheme = useDarkTheme) {
+        PhotoAlbumTheme(themeMode = effectiveThemeMode, darkTheme = useDarkTheme) {
             val albumVisuals = LocalAlbumVisuals.current
             var photoUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
             var favoriteUris by remember { mutableStateOf(FavoritesStore.load(prefs)) }
@@ -1831,6 +1837,7 @@ fun PhotoAlbumApp(
                                     nightSleepEndMinute = 0
                                     nightSleepShowClock = true
                                     themeMode = 0
+                                    festivalAutoEnabled = false
                                     savedLastIndex = 0
                                     applyAppLanguage(context, "system")
                                     selectedLangTag = "system"
@@ -1922,6 +1929,12 @@ fun PhotoAlbumApp(
                         onApplyTheme = { newMode ->
                             themeMode = newMode
                             saveInt("theme_mode", newMode)
+                        },
+                        festivalAutoEnabled = festivalAutoEnabled,
+                        activeFestivalThemeId = remember(today) { FestivalCalendar.festivalOn(today)?.themeId },
+                        onFestivalAutoChange = { enabled ->
+                            festivalAutoEnabled = enabled
+                            saveBoolean("festival_auto_theme", enabled)
                         },
                         onDismiss = { showThemeStore = false }
                     )

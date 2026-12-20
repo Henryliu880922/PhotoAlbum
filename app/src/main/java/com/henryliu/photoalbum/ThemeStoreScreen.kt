@@ -38,6 +38,9 @@ import com.henryliu.photoalbum.ui.theme.AlbumThemeSpec
 fun ThemeStoreScreen(
     currentThemeMode: Int,
     onApplyTheme: (Int) -> Unit,
+    festivalAutoEnabled: Boolean,
+    activeFestivalThemeId: Int?,
+    onFestivalAutoChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     BackHandler { onDismiss() }
@@ -302,6 +305,52 @@ fun ThemeStoreScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                // 4. 節慶主題自動切換
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.festival_auto_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = stringResource(R.string.festival_auto_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            val activeSpec = ALL_ALBUM_THEMES.firstOrNull { it.id == activeFestivalThemeId }
+                            if (festivalAutoEnabled && activeSpec != null) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.festival_auto_active,
+                                        stringResource(activeSpec.nameRes)
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = festivalAutoEnabled,
+                            onCheckedChange = onFestivalAutoChange
+                        )
                     }
                 }
             }

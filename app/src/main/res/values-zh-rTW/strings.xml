@@ -52,6 +52,17 @@
     <string name="theme_desc_nordic_blue">低飽和北歐霧藍頂欄與冷灰畫布，搭配微圓角卡片與清爽邊線。</string>
     <string name="theme_desc_vintage_film">懷舊羊皮紙底紋搭配拍立得相紙白框與暖琥珀時鐘徽章，重現底片溫度。</string>
     <string name="theme_desc_oled_black">純黑 #000000 劇院級無邊界顯示，讓照片完全融入環境並大幅節省螢幕電量。</string>
+    <string name="theme_christmas">聖誕節慶</string>
+    <string name="theme_lunar_new_year">新春紅金</string>
+    <string name="theme_mid_autumn">中秋月夜</string>
+    <string name="theme_halloween">萬聖夜</string>
+    <string name="theme_desc_christmas">松綠頂欄搭配聖誕紅相框與金色木牌按鈕，在暖米白底色上營造溫馨節日氣氛。</string>
+    <string name="theme_desc_lunar_new_year">朱紅頂欄搭配金色相框邊與紅金木牌按鈕，喜氣洋洋迎新春。</string>
+    <string name="theme_desc_mid_autumn">夜空藍底搭配月光金膠囊按鈕與柔和圓角相框，靜靜賞月看照片。</string>
+    <string name="theme_desc_halloween">深紫夜色搭配南瓜橘霓虹外框，替相簿換上俏皮的萬聖節裝扮。</string>
+    <string name="festival_auto_title">節慶主題自動切換</string>
+    <string name="festival_auto_desc">聖誕節（12/1～12/26）、農曆新年（除夕前 7 天～元宵）、中秋節（前 3 天～當天）、萬聖節（10/24～10/31）期間自動換上節慶主題，結束後恢復你選擇的主題。</string>
+    <string name="festival_auto_active">目前節慶：%1$s（已自動套用）</string>
     <string name="manage_permissions_system">前往系統設定管理照片權限</string>
     <string name="reset_all_settings">恢復所有預設設定</string>
     <string name="section_language">應用程式語言</string>

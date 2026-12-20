@@ -102,7 +102,13 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
     val nightSleepEndHour = remember { prefs.getInt("night_sleep_end_hour", 7) }
     val nightSleepEndMinute = remember { prefs.getInt("night_sleep_end_minute", 0) }
     val nightSleepShowClock = remember { prefs.getBoolean("night_sleep_show_clock", true) }
-    val themeMode = remember { prefs.getInt("theme_mode", 0) }
+    val selectedThemeMode = remember { prefs.getInt("theme_mode", 0) }
+    val festivalAutoEnabled = remember { prefs.getBoolean("festival_auto_theme", false) }
+    val today by rememberToday()
+    // 螢幕保護程式可能整晚開著，過午夜時依日期重新判斷節慶主題
+    val themeMode = remember(today) {
+        FestivalCalendar.resolveThemeMode(selectedThemeMode, festivalAutoEnabled, today)
+    }
 
     val isNightSleepActive = rememberIsNightSleepActive(
         enabled = nightSleepEnabled,

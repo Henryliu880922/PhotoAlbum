@@ -90,6 +90,43 @@ val ALL_ALBUM_THEMES = listOf(
         previewBg = Color(0xFF000000),
         previewAccent = Color(0xFF82B1FF),
         previewCardBorder = Color(0xFF262626)
+    ),
+    // 以下為節慶主題（可手動套用；開啟「節慶主題自動切換」時會在節慶期間自動換上）
+    AlbumThemeSpec(
+        id = 7,
+        nameRes = R.string.theme_christmas,
+        descRes = R.string.theme_desc_christmas,
+        previewHeader = Color(0xFF1E5631),
+        previewBg = Color(0xFFFBF7EF),
+        previewAccent = Color(0xFFB3261E),
+        previewCardBorder = Color(0xFFE8C872)
+    ),
+    AlbumThemeSpec(
+        id = 8,
+        nameRes = R.string.theme_lunar_new_year,
+        descRes = R.string.theme_desc_lunar_new_year,
+        previewHeader = Color(0xFFB71C1C),
+        previewBg = Color(0xFFFFF8EC),
+        previewAccent = Color(0xFFD4A017),
+        previewCardBorder = Color(0xFFF2C94C)
+    ),
+    AlbumThemeSpec(
+        id = 9,
+        nameRes = R.string.theme_mid_autumn,
+        descRes = R.string.theme_desc_mid_autumn,
+        previewHeader = Color(0xFF1A2440),
+        previewBg = Color(0xFF0E1424),
+        previewAccent = Color(0xFFF5C451),
+        previewCardBorder = Color(0xFF3A4A70)
+    ),
+    AlbumThemeSpec(
+        id = 10,
+        nameRes = R.string.theme_halloween,
+        descRes = R.string.theme_desc_halloween,
+        previewHeader = Color(0xFF2A1338),
+        previewBg = Color(0xFF120A18),
+        previewAccent = Color(0xFFFF8A1F),
+        previewCardBorder = Color(0xFF4A2A5C)
     )
 )
 
@@ -219,6 +256,90 @@ private val OledBlackColorScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF141414)
 )
 
+private val ChristmasColorScheme = lightColorScheme(
+    primary = Color(0xFF1E5631),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFC8E6C9),
+    onPrimaryContainer = Color(0xFF002110),
+    secondary = Color(0xFFB3261E),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFFDAD5),
+    onSecondaryContainer = Color(0xFF410002),
+    tertiary = Color(0xFF8A6A00),
+    background = Color(0xFFFBF7EF),
+    onBackground = Color(0xFF1C1B17),
+    surface = Color(0xFFFBF7EF),
+    onSurface = Color(0xFF1C1B17),
+    surfaceVariant = Color(0xFFE9E3D5),
+    onSurfaceVariant = Color(0xFF4A463C),
+    surfaceContainer = Color(0xFFF3EEE2),
+    surfaceContainerLow = Color(0xFFF8F3E9),
+    surfaceContainerHigh = Color(0xFFEDE7DA)
+)
+
+private val LunarNewYearColorScheme = lightColorScheme(
+    primary = Color(0xFFB71C1C),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFDAD4),
+    onPrimaryContainer = Color(0xFF410001),
+    secondary = Color(0xFF8D6E00),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFFFE08A),
+    onSecondaryContainer = Color(0xFF2B2000),
+    tertiary = Color(0xFF7D5260),
+    background = Color(0xFFFFF8EC),
+    onBackground = Color(0xFF221A14),
+    surface = Color(0xFFFFF8EC),
+    onSurface = Color(0xFF221A14),
+    surfaceVariant = Color(0xFFF2E1CC),
+    onSurfaceVariant = Color(0xFF52443A),
+    surfaceContainer = Color(0xFFF9EBD8),
+    surfaceContainerLow = Color(0xFFFCF2E3),
+    surfaceContainerHigh = Color(0xFFF3E3CF)
+)
+
+private val MidAutumnColorScheme = darkColorScheme(
+    primary = Color(0xFFF5C451),
+    onPrimary = Color(0xFF3F2E00),
+    primaryContainer = Color(0xFF5B4300),
+    onPrimaryContainer = Color(0xFFFFDF9E),
+    secondary = Color(0xFFB7C4E8),
+    onSecondary = Color(0xFF21304F),
+    secondaryContainer = Color(0xFF2A3A5C),
+    onSecondaryContainer = Color(0xFFD9E2FF),
+    tertiary = Color(0xFFFFB59A),
+    background = Color(0xFF0E1424),
+    onBackground = Color(0xFFE4E6F0),
+    surface = Color(0xFF0E1424),
+    onSurface = Color(0xFFE4E6F0),
+    surfaceVariant = Color(0xFF242E48),
+    onSurfaceVariant = Color(0xFFC3C8D8),
+    surfaceContainer = Color(0xFF161E33),
+    surfaceContainerLow = Color(0xFF121A2C),
+    surfaceContainerHigh = Color(0xFF1E2740)
+)
+
+private val HalloweenColorScheme = darkColorScheme(
+    primary = Color(0xFFFF9E42),
+    onPrimary = Color(0xFF4A2300),
+    primaryContainer = Color(0xFF6B3500),
+    onPrimaryContainer = Color(0xFFFFDCC2),
+    secondary = Color(0xFFD6B4F0),
+    onSecondary = Color(0xFF3A1D50),
+    secondaryContainer = Color(0xFF4A2A5C),
+    onSecondaryContainer = Color(0xFFF0DBFF),
+    tertiary = Color(0xFFA5D66B),
+    background = Color(0xFF120A18),
+    onBackground = Color(0xFFEDE0F0),
+    surface = Color(0xFF120A18),
+    onSurface = Color(0xFFEDE0F0),
+    surfaceVariant = Color(0xFF2B1F33),
+    onSurfaceVariant = Color(0xFFCFC0D6),
+    surfaceContainer = Color(0xFF1B1122),
+    surfaceContainerLow = Color(0xFF160E1C),
+    surfaceContainerHigh = Color(0xFF24192C)
+)
+
 @Composable
 fun PhotoAlbumTheme(
     themeMode: Int = 0,
@@ -238,6 +359,10 @@ fun PhotoAlbumTheme(
         4 -> NordicBlueColorScheme
         5 -> VintageFilmColorScheme
         6 -> OledBlackColorScheme
+        7 -> ChristmasColorScheme
+        8 -> LunarNewYearColorScheme
+        9 -> MidAutumnColorScheme
+        10 -> HalloweenColorScheme
         else -> if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         } else if (darkTheme) DarkColorScheme else LightColorScheme
@@ -323,6 +448,90 @@ fun PhotoAlbumTheme(
             overlayBadgeText = Color(0xFFE3F2FD),
             slideshowFrameBorderColor = Color.Transparent,
             slideshowFrameBorderWidth = 0.dp
+        )
+        // 聖誕節慶：松綠頂欄、金色木牌按鈕、聖誕紅相框
+        7 -> AlbumThemeVisuals(
+            topBarContainer = Color(0xFF1E5631),
+            topBarContent = Color(0xFFFFF8E7),
+            topBarBtnBg = Color(0xFF143F23),
+            topBarBtnBorder = Color(0xFFE8C872),
+            topBarBtnAccent = Color(0xFFFFD54F),
+            topBarBtnCornerRadius = 11.dp,
+            topBarBtnStyleId = 1,
+            screenGradientTop = Color(0xFFFBF7EF),
+            screenGradientBottom = Color(0xFFF1E6D3),
+            photoCornerRadius = 8.dp,
+            photoBorderWidth = 3.dp,
+            photoBorderColor = Color(0xFFFFFBF2),
+            gridSpacing = 6.dp,
+            overlayBadgeBg = Color(0xFF143F23).copy(alpha = 0.8f),
+            overlayBadgeBorder = Color(0xFFE8C872),
+            overlayBadgeText = Color(0xFFFFF8E7),
+            slideshowFrameBorderColor = Color(0xFFB3261E).copy(alpha = 0.55f),
+            slideshowFrameBorderWidth = 6.dp
+        )
+        // 新春紅金：朱紅頂欄、金邊木牌按鈕、金色相框邊
+        8 -> AlbumThemeVisuals(
+            topBarContainer = Color(0xFFB71C1C),
+            topBarContent = Color(0xFFFFF3D6),
+            topBarBtnBg = Color(0xFF8E1010),
+            topBarBtnBorder = Color(0xFFF2C94C),
+            topBarBtnAccent = Color(0xFFFFD54F),
+            topBarBtnCornerRadius = 10.dp,
+            topBarBtnStyleId = 1,
+            screenGradientTop = Color(0xFFFFF8EC),
+            screenGradientBottom = Color(0xFFF8E6C8),
+            photoCornerRadius = 6.dp,
+            photoBorderWidth = 3.dp,
+            photoBorderColor = Color(0xFFF2C94C),
+            gridSpacing = 6.dp,
+            overlayBadgeBg = Color(0xFF7F0E0E).copy(alpha = 0.82f),
+            overlayBadgeBorder = Color(0xFFF2C94C),
+            overlayBadgeText = Color(0xFFFFF3D6),
+            slideshowFrameBorderColor = Color(0xFFD4A017).copy(alpha = 0.6f),
+            slideshowFrameBorderWidth = 6.dp
+        )
+        // 中秋月夜：夜空藍底、月光金膠囊按鈕
+        9 -> AlbumThemeVisuals(
+            topBarContainer = Color(0xFF1A2440),
+            topBarContent = Color(0xFFFFF3D0),
+            topBarBtnBg = Color(0xFF111A30),
+            topBarBtnBorder = Color(0xFFF5C451),
+            topBarBtnAccent = Color(0xFFFFE082),
+            topBarBtnCornerRadius = 18.dp,
+            topBarBtnStyleId = 2,
+            screenGradientTop = Color(0xFF0E1424),
+            screenGradientBottom = Color(0xFF1A2440),
+            photoCornerRadius = 10.dp,
+            photoBorderWidth = 1.5.dp,
+            photoBorderColor = Color(0xFF3A4A70),
+            gridSpacing = 5.dp,
+            overlayBadgeBg = Color(0xFF0B1120).copy(alpha = 0.8f),
+            overlayBadgeBorder = Color(0xFF8C7A3E),
+            overlayBadgeText = Color(0xFFFFF3D0),
+            slideshowFrameBorderColor = Color(0xFFF5C451).copy(alpha = 0.35f),
+            slideshowFrameBorderWidth = 4.dp
+        )
+        // 萬聖夜：深紫頂欄、南瓜橘霓虹外框按鈕
+        10 -> AlbumThemeVisuals(
+            topBarContainer = Color(0xFF2A1338),
+            topBarContent = Color(0xFFFFE8D1),
+            topBarBtnBg = Color(0xFF1A0B24),
+            topBarBtnBorder = Color(0xFFFF8A1F),
+            topBarBtnAccent = Color(0xFFFFB74D),
+            topBarBtnCornerRadius = 14.dp,
+            topBarBtnStyleId = 4,
+            screenGradientTop = Color(0xFF120A18),
+            screenGradientBottom = Color(0xFF221030),
+            photoCornerRadius = 6.dp,
+            photoBorderWidth = 1.5.dp,
+            photoBorderColor = Color(0xFF4A2A5C),
+            gridSpacing = 2.dp,
+            overlayBadgeBg = Color(0xFF1A0B24).copy(alpha = 0.8f),
+            overlayBadgeBorder = Color(0xFFFF8A1F),
+            overlayBadgeText = Color(0xFFFFE8D1),
+            slideshowFrameBorderColor = Color(0xFFFF8A1F).copy(alpha = 0.4f),
+            slideshowFrameBorderWidth = 4.dp
         )
         else -> AlbumThemeVisuals(
             topBarContainer = colorScheme.surface,
