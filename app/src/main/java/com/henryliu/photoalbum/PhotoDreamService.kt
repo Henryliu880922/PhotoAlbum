@@ -131,10 +131,29 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
                 MediaRepository.loadDeviceImages(context, sortNewestFirst, selectedFolders, hiddenFolders)
             }
         }
-        photoUris = loaded
-        val savedIdx = prefs.getInt("last_viewer_index", 0)
-        if (loaded.isNotEmpty()) {
-            currentIndex = savedIdx.coerceIn(0, loaded.lastIndex)
+        val playlistConfig = SlideshowPlaylistStore.load(prefs)
+        val playlist = if (playlistConfig.isActive) {
+            withContext(Dispatchers.IO) {
+                buildSlideshowPlaylist(
+                    context = context,
+                    config = playlistConfig,
+                    albumUris = loaded,
+                    favoriteUris = FavoritesStore.load(prefs),
+                    hiddenFolders = hiddenFolders,
+                    sortNewestFirst = sortNewestFirst
+                )
+            }
+        } else {
+            loaded
+        }
+        photoUris = playlist
+        val savedIdx = if (playlistConfig.isActive) {
+            prefs.getInt(SlideshowPlaylistStore.KEY_LAST_INDEX, 0)
+        } else {
+            prefs.getInt("last_viewer_index", 0)
+        }
+        if (playlist.isNotEmpty()) {
+            currentIndex = savedIdx.coerceIn(0, playlist.lastIndex)
         }
     }
 

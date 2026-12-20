@@ -20,6 +20,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -461,6 +462,18 @@ fun PhotoAlbumApp(
             var isSlideshowRunning by rememberSaveable { mutableStateOf(false) }
             var showViewerOverlay by rememberSaveable { mutableStateOf(true) }
 
+            // 輪播播放清單：按播放鍵／充電自動輪播時改播 playlistUris，點縮圖檢視仍用相簿畫面清單
+            var playlistConfig by remember { mutableStateOf(SlideshowPlaylistStore.load(prefs)) }
+            var playlistUris by remember { mutableStateOf<List<Uri>?>(null) } // null = 尚未計算完成
+            var viewerUsesPlaylist by rememberSaveable { mutableStateOf(false) }
+            val viewerPhotoUris = if (viewerUsesPlaylist) playlistUris.orEmpty() else displayedPhotoUris
+
+            fun updatePlaylistConfig(next: SlideshowPlaylistConfig) {
+                if (next == playlistConfig) return
+                playlistConfig = next
+                SlideshowPlaylistStore.save(prefs, next)
+            }
+
             val view = LocalView.current
             val backgroundColor = MaterialTheme.colorScheme.background
             val isLightStatusBars = viewerIndex == null && albumVisuals.topBarContainer.luminance() > 0.5f
@@ -477,9 +490,35 @@ fun PhotoAlbumApp(
             fun updateViewerIndex(newIndex: Int?) {
                 viewerIndex = newIndex
                 if (newIndex != null) {
-                    savedLastIndex = newIndex
-                    saveInt("last_viewer_index", newIndex)
+                    if (viewerUsesPlaylist) {
+                        saveInt(SlideshowPlaylistStore.KEY_LAST_INDEX, newIndex)
+                    } else {
+                        savedLastIndex = newIndex
+                        saveInt("last_viewer_index", newIndex)
+                    }
                 }
+            }
+
+            /** 開始輪播：播放清單有設定條件時播放清單，否則從相簿畫面上次位置接續。 */
+            fun startSlideshow() {
+                if (playlistConfig.isActive) {
+                    val list = playlistUris ?: return
+                    if (list.isEmpty()) {
+                        Toast.makeText(context, R.string.playlist_empty_toast, Toast.LENGTH_LONG).show()
+                        return
+                    }
+                    viewerUsesPlaylist = true
+                    val resumeIdx = prefs.getInt(SlideshowPlaylistStore.KEY_LAST_INDEX, 0)
+                        .coerceIn(0, list.lastIndex)
+                    updateViewerIndex(resumeIdx)
+                } else {
+                    if (displayedPhotoUris.isEmpty()) return
+                    viewerUsesPlaylist = false
+                    updateViewerIndex(savedLastIndex.coerceIn(0, displayedPhotoUris.lastIndex))
+                }
+                recentShuffleIndices.clear()
+                isSlideshowRunning = true
+                showViewerOverlay = true
             }
 
 
@@ -508,26 +547,23 @@ fun PhotoAlbumApp(
             var wasCharging by remember { mutableStateOf(isDeviceCharging) }
             LaunchedEffect(isDeviceCharging, autoStartOnCharge, photoUris.size) {
                 if (autoStartOnCharge && isDeviceCharging && !wasCharging && viewerIndex == null && photoUris.isNotEmpty()) {
-                    val resumeIdx = savedLastIndex.coerceIn(0, photoUris.lastIndex)
-                    updateViewerIndex(resumeIdx)
-                    isSlideshowRunning = true
-                    showViewerOverlay = true
+                    startSlideshow()
                 }
                 wasCharging = isDeviceCharging
             }
 
-            LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, displayedPhotoUris.size, isNightSleepActive, slideshowShuffle) {
-                if (isSlideshowRunning && !isNightSleepActive && viewerIndex != null && displayedPhotoUris.isNotEmpty()) {
+            LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, viewerPhotoUris.size, isNightSleepActive, slideshowShuffle) {
+                if (isSlideshowRunning && !isNightSleepActive && viewerIndex != null && viewerPhotoUris.isNotEmpty()) {
                     delay(slideshowSeconds.seconds)
-                    val cur = (viewerIndex ?: 0).coerceIn(0, displayedPhotoUris.lastIndex)
-                    val maxRecent = (displayedPhotoUris.size / 2).coerceAtMost(10)
+                    val cur = (viewerIndex ?: 0).coerceIn(0, viewerPhotoUris.lastIndex)
+                    val maxRecent = (viewerPhotoUris.size / 2).coerceAtMost(10)
                     if (slideshowShuffle) {
                         recentShuffleIndices.addLast(cur)
                         while (recentShuffleIndices.size > maxRecent) recentShuffleIndices.removeFirst()
                     }
                     val nextIdx = pickNextSlideshowIndex(
                         currentIndex = cur,
-                        totalCount = displayedPhotoUris.size,
+                        totalCount = viewerPhotoUris.size,
                         order = if (slideshowShuffle) SlideshowOrder.SHUFFLE else SlideshowOrder.SEQUENTIAL,
                         recentIndices = recentShuffleIndices
                     )
@@ -645,7 +681,7 @@ fun PhotoAlbumApp(
                         saveInt("last_viewer_index", 0)
                     }
                     val currentIdx = viewerIndex
-                    if (currentIdx != null) {
+                    if (currentIdx != null && !viewerUsesPlaylist) {
                         if (finalUris.isEmpty()) {
                             isSlideshowRunning = false
                             viewerIndex = null
@@ -679,6 +715,46 @@ fun PhotoAlbumApp(
                     refreshMediaLibrary(syncSystemMediaStore = true)
                 } else {
                     permissionLauncher.launch(permissions)
+                }
+            }
+
+            // 播放清單內容隨設定、相簿內容與最愛變動重新計算（背景執行緒）
+            LaunchedEffect(hasPermission, playlistConfig, displayedPhotoUris, favoriteUris, hiddenFolders, sortNewestFirst) {
+                val config = playlistConfig
+                if (!config.isActive) {
+                    playlistUris = displayedPhotoUris
+                    return@LaunchedEffect
+                }
+                if (!hasPermission) {
+                    playlistUris = emptyList()
+                    return@LaunchedEffect
+                }
+                val albumSnapshot = displayedPhotoUris
+                val favoritesSnapshot = favoriteUris
+                val hiddenSnapshot = hiddenFolders
+                val sortSnapshot = sortNewestFirst
+                playlistUris = withContext(Dispatchers.IO) {
+                    buildSlideshowPlaylist(
+                        context = context,
+                        config = config,
+                        albumUris = albumSnapshot,
+                        favoriteUris = favoritesSnapshot,
+                        hiddenFolders = hiddenSnapshot,
+                        sortNewestFirst = sortSnapshot
+                    )
+                }
+            }
+
+            // 播放清單在輪播中縮減（例如取消最愛）時，修正目前索引或結束輪播
+            LaunchedEffect(viewerUsesPlaylist, viewerPhotoUris.size) {
+                val idx = viewerIndex ?: return@LaunchedEffect
+                if (!viewerUsesPlaylist || playlistUris == null) return@LaunchedEffect
+                if (viewerPhotoUris.isEmpty()) {
+                    isSlideshowRunning = false
+                    viewerUsesPlaylist = false
+                    viewerIndex = null
+                } else if (idx > viewerPhotoUris.lastIndex) {
+                    updateViewerIndex(viewerPhotoUris.lastIndex)
                 }
             }
 
@@ -773,6 +849,7 @@ fun PhotoAlbumApp(
 
             BackHandler(enabled = viewerIndex != null) {
                 isSlideshowRunning = false
+                viewerUsesPlaylist = false
                 viewerIndex = null
             }
 
@@ -831,15 +908,10 @@ fun PhotoAlbumApp(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                if (displayedPhotoUris.isNotEmpty()) {
+                                if (displayedPhotoUris.isNotEmpty() || playlistConfig.isActive) {
                                     ThemedTopBarButton(
                                         visuals = albumVisuals,
-                                        onClick = {
-                                            val resumeIdx = savedLastIndex.coerceIn(0, displayedPhotoUris.lastIndex)
-                                            updateViewerIndex(resumeIdx)
-                                            isSlideshowRunning = true
-                                            showViewerOverlay = true
-                                        }
+                                        onClick = { startSlideshow() }
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.PlayArrow,
@@ -1034,6 +1106,7 @@ fun PhotoAlbumApp(
                                                 .aspectRatio(1f)
                                                 .clickable {
                                                     isSlideshowRunning = false
+                                                    viewerUsesPlaylist = false
                                                     updateViewerIndex(index)
                                                     showViewerOverlay = true
                                                 }
@@ -1290,6 +1363,19 @@ fun PhotoAlbumApp(
                                     }
                                 }
                             }
+
+                            HorizontalDivider()
+
+                            SlideshowPlaylistSettings(
+                                config = playlistConfig,
+                                onConfigChange = { updatePlaylistConfig(it) },
+                                folderList = folderList,
+                                folderPhotoCounts = visibleFolderPhotoCounts,
+                                totalVisiblePhotoCount = totalVisiblePhotoCount,
+                                matchingCount = playlistUris?.size
+                            )
+
+                            HorizontalDivider()
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1720,6 +1806,7 @@ fun PhotoAlbumApp(
                                     recentShuffleIndices.clear()
                                     favoriteUris = emptySet()
                                     showFavoritesOnly = false
+                                    playlistConfig = SlideshowPlaylistConfig()
                                     keepScreenOn = true
                                     showPhotoInfo = true
                                     autoStartOnCharge = false
@@ -1874,10 +1961,10 @@ fun PhotoAlbumApp(
                 }
 
                 viewerIndex?.let { currentIndex ->
-                    if (displayedPhotoUris.isNotEmpty() && currentIndex in displayedPhotoUris.indices) {
-                        val currentUriStr = displayedPhotoUris[currentIndex].toString()
+                    if (viewerPhotoUris.isNotEmpty() && currentIndex in viewerPhotoUris.indices) {
+                        val currentUriStr = viewerPhotoUris[currentIndex].toString()
                         SlideshowViewer(
-                            photoUris = displayedPhotoUris,
+                            photoUris = viewerPhotoUris,
                             isFavorite = currentUriStr in favoriteUris,
                             onToggleFavorite = {
                                 favoriteUris = FavoritesStore.toggle(prefs, currentUriStr)
@@ -1890,6 +1977,7 @@ fun PhotoAlbumApp(
                             onExitViewer = {
                                 wasRunningBeforeZoom = false
                                 isSlideshowRunning = false
+                                viewerUsesPlaylist = false
                                 viewerIndex = null
                             },
                             isNightSleepActive = isNightSleepActive,

@@ -166,6 +166,97 @@ object MediaRepository {
         )
     }
 
+    /**
+     * 取得照片日期（epoch 毫秒），key 為 Uri 字串。依序採用：
+     * 1. MediaStore 的拍攝時間 DATE_TAKEN
+     * 2. 照片 EXIF 的拍攝時間（下載或複製進來的照片常沒有 DATE_TAKEN）
+     * 3. MediaStore 修改時間，或 file:// 照片的檔案修改時間
+     * 直接掃描的 file:// 照片以路徑對應 MediaStore。
+     */
+    @Suppress("DEPRECATION")
+    fun loadPhotoDates(context: Context, uris: List<Uri>): Map<String, Long> {
+        if (uris.isEmpty()) return emptyMap()
+        val takenById = HashMap<Long, Long>()
+        val takenByPath = HashMap<String, Long>()
+        val modifiedById = HashMap<Long, Long>()
+        val modifiedByPath = HashMap<String, Long>()
+        try {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(
+                    MediaStore.Images.Media._ID,
+                    MediaStore.Images.Media.DATE_TAKEN,
+                    MediaStore.Images.Media.DATE_MODIFIED,
+                    MediaStore.Images.Media.DATA
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val takenCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_TAKEN)
+                val modifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
+                val dataCol = cursor.getColumnIndex(MediaStore.Images.Media.DATA)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val path = if (dataCol >= 0) cursor.getString(dataCol) else null
+                    val taken = if (cursor.isNull(takenCol)) 0L else cursor.getLong(takenCol)
+                    val modifiedSec = if (cursor.isNull(modifiedCol)) 0L else cursor.getLong(modifiedCol)
+                    if (taken > 0L) {
+                        takenById[id] = taken
+                        path?.let { takenByPath[it] = taken }
+                    }
+                    if (modifiedSec > 0L) {
+                        modifiedById[id] = modifiedSec * 1000L
+                        path?.let { modifiedByPath[it] = modifiedSec * 1000L }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // 查詢失敗時改用下方的 EXIF 與檔案修改時間備援
+        }
+
+        val result = HashMap<String, Long>(uris.size)
+        for (uri in uris) {
+            val date = when (uri.scheme) {
+                "content" -> {
+                    val id = try {
+                        ContentUris.parseId(uri)
+                    } catch (_: Exception) {
+                        -1L
+                    }
+                    takenById[id] ?: readExifTakenMillis(context, uri) ?: modifiedById[id]
+                }
+                "file" -> uri.path?.let { path ->
+                    takenByPath[path]
+                        ?: readExifTakenMillis(context, uri)
+                        ?: modifiedByPath[path]
+                        ?: File(path).lastModified().takeIf { it > 0L }
+                }
+                else -> null
+            }
+            if (date != null) result[uri.toString()] = date
+        }
+        return result
+    }
+
+    /** 讀取 EXIF 原始拍攝時間（以裝置時區解讀，EXIF 通常不含時區）。 */
+    private fun readExifTakenMillis(context: Context, uri: Uri): Long? {
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val exif = ExifInterface(stream)
+                parseExifDateTime(
+                    exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+                        ?: exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED)
+                        ?: exif.getAttribute(ExifInterface.TAG_DATETIME),
+                    java.time.ZoneId.systemDefault()
+                )
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun formatByteSize(bytes: Long): String {
         if (bytes <= 0L) return ""
         val kb = 1024.0
