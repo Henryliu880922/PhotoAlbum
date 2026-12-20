@@ -16,3 +16,6 @@
 -keep class androidx.activity.EdgeToEdge { *; }
 -keepnames class androidx.activity.EdgeToEdge** { *; }
 -keepnames class androidx.activity.SystemBarStyle** { *; }
+# EdgeToEdge.enable(ComponentActivity, ...) 的參數型別若被混淆（例如變成 Lat;），
+# Play Console 會比對不到官方簽名而顯示「可能不會向所有使用者顯示無邊框畫面」
+-keepnames class androidx.activity.ComponentActivity
