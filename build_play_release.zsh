@@ -7,17 +7,18 @@ TOOLS_DIR="$HOME/.local/share/android-tools"
 BUNDLETOOL_ALL="$TOOLS_DIR/bundletool-all-1.18.3.jar"
 cd "$PROJECT_DIR"
 
+# 版號統一記在 gradle/libs.versions.toml（README 標章也讀這裡）
 VERSION_NAME=$(python3 -c '
 import re
-t = open("app/build.gradle.kts", encoding="utf-8").read()
-m = re.search(r"defaultConfig\s*\{[^}]*?versionName\s*=\s*\"([^\"]+)\"", t, re.S)
+t = open("gradle/libs.versions.toml", encoding="utf-8").read()
+m = re.search(r"^appVersionName\s*=\s*\"([^\"]+)\"", t, re.M)
 print(m.group(1))
 ')
 
 VERSION_CODE=$(python3 -c '
 import re
-t = open("app/build.gradle.kts", encoding="utf-8").read()
-m = re.search(r"defaultConfig\s*\{[^}]*?versionCode\s*=\s*(\d+)", t, re.S)
+t = open("gradle/libs.versions.toml", encoding="utf-8").read()
+m = re.search(r"^appVersionCode\s*=\s*\"(\d+)\"", t, re.M)
 print(m.group(1))
 ')
 
@@ -190,7 +191,9 @@ with zipfile.ZipFile(aab_path, "r") as zf:
     for n in dex_files:
         zf.extract(n, out_dir)
 
+OFFICIAL_ENABLE = "Landroidx/activity/EdgeToEdge;.enable:(Landroidx/activity/ComponentActivity;Landroidx/activity/SystemBarStyle;Landroidx/activity/SystemBarStyle;)V"
 hits = []
+enable_calls = []
 for n in dex_files:
     dex_file = out_dir / n
     dis = subprocess.check_output([dexdump, "-d", str(dex_file)], text=True, errors="replace")
@@ -201,6 +204,8 @@ for n in dex_files:
             cur_cls = line.split(":", 1)[1].strip().strip("'")
         elif "      name          :" in line:
             cur_method = line.split(":", 1)[1].strip().strip("'")
+        elif "invoke" in line and "Landroidx/activity/EdgeToEdge;.enable" in line and cur_cls.startswith("Lcom/henryliu/photoalbum/"):
+            enable_calls.append((cur_cls, cur_method, line.split("//")[0].split(",")[-1].strip()))
         elif "layoutInDisplayCutoutMode" in line:
             prev = lines[idx - 1].strip() if idx > 0 else ""
             hits.append((n, cur_cls, cur_method, prev, line.strip()))
@@ -223,13 +228,22 @@ for n, cls, method, prev, insn in hits:
         if not is_official_api30 or has_short_edges or is_official_api28:
             bad_reasons.append(f"minSdk={min_sdk} 仍殘留 Api28 或 #int 1 (SHORT_EDGES): {cls}->{method} | {prev}")
 
+print("  App 呼叫 EdgeToEdge.enable 的位置：")
+for cls, method, callee in enable_calls:
+    print(f"  {cls} -> {method} | {callee}")
+if not enable_calls:
+    bad_reasons.append("App 程式碼中找不到 EdgeToEdge.enable 呼叫")
+for cls, method, callee in enable_calls:
+    if callee != OFFICIAL_ENABLE:
+        bad_reasons.append(f"EdgeToEdge.enable 簽名被 R8 混淆，Play 會比對不到官方 API：{callee}")
+
 if bad_reasons:
     print("\n❌ 無邊框檢查未通過：")
     for r in bad_reasons:
         print(f"  - {r}")
     sys.exit(1)
 
-print("✅ dexdump 無邊框檢查通過（無 R8 抽離合成類別）")
+print("✅ dexdump 無邊框檢查通過（無 R8 抽離合成類別，EdgeToEdge.enable 為官方簽名）")
 PY_DEX
 
 echo "=== 5. 備份產物至 ${BACKUP_DIR} ==="

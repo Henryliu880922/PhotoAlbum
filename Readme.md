@@ -5,7 +5,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Android%209.0%2B-3DDC84?logo=android&logoColor=white)
 ![Tech](https://img.shields.io/badge/Built%20with-Kotlin%20%26%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 [![GitHub Release](https://img.shields.io/github/v/release/Henryliu880922/PhotoAlbum?label=GitHub%20%E5%B0%81%E5%AD%98%E7%89%88)](https://github.com/Henryliu880922/PhotoAlbum/releases)
-[![Google Play](https://img.shields.io/badge/Google%20Play-v1.1.2-01875F?logo=google-play&logoColor=3DDC84)](https://play.google.com/store/apps/details?id=com.henryliu.photoalbum)
+[![Google Play](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FHenryliu880922%2FPhotoAlbum%2Fmain%2Fgradle%2Flibs.versions.toml&query=%24.versions.appVersionName&prefix=v&label=Google%20Play&color=01875F&logo=google-play&logoColor=3DDC84)](https://play.google.com/store/apps/details?id=com.henryliu.photoalbum)
 
 把閒置的 Android 手機或平板，變成好看又實用的桌面數位相框。
 

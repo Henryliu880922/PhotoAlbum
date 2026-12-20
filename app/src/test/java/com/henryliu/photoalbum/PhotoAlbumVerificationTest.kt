@@ -75,8 +75,15 @@ class PhotoAlbumVerificationTest {
         }
         val content = gradleFile.readText(Charsets.UTF_8)
         assertTrue("Missing applicationId", content.contains("applicationId = \"com.henryliu.photoalbum\""))
-        assertTrue("Invalid versionCode", Regex("versionCode\\s*=\\s*\\d+").containsMatchIn(content))
-        assertTrue("Invalid versionName", Regex("versionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(content))
+        // 版號統一記在 gradle/libs.versions.toml（README 標章也讀這裡）
+        assertTrue("versionCode should come from version catalog", content.contains("libs.versions.appVersionCode"))
+        assertTrue("versionName should come from version catalog", content.contains("libs.versions.appVersionName"))
+        val projectDir = gradleFile.absoluteFile.parentFile?.parentFile ?: File(".")
+        val catalog = File(projectDir, "gradle/libs.versions.toml").let {
+            if (it.exists()) it else File("gradle/libs.versions.toml")
+        }.readText(Charsets.UTF_8)
+        assertTrue("Invalid appVersionCode", Regex("(?m)^appVersionCode\\s*=\\s*\"\\d+\"").containsMatchIn(catalog))
+        assertTrue("Invalid appVersionName", Regex("(?m)^appVersionName\\s*=\\s*\"\\d+\\.\\d+\\.\\d+\"").containsMatchIn(catalog))
         assertTrue("GitHub flavor should be removed", !content.contains("create(\"github\")"))
     }
 }

@@ -21,8 +21,8 @@ android {
         applicationId = "com.henryliu.photoalbum"
         minSdk = 28
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.1.2"
+        versionCode = libs.versions.appVersionCode.get().toInt()
+        versionName = libs.versions.appVersionName.get()
         resValue("string", "app_name", "電子相簿")
         buildConfigField("int", "BUILD_NUMBER", "1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
