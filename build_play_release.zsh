@@ -235,10 +235,9 @@ PY_DEX
 echo "=== 5. 備份產物至 ${BACKUP_DIR} ==="
 mkdir -p "$BACKUP_DIR"
 AAB_DST="${BACKUP_DIR}/app-play-release-v${VERSION_NAME}.aab"
-SYM_DST="${BACKUP_DIR}/native-debug-symbols-v${VERSION_NAME}.zip"
 
+# 原生偵錯符號已在步驟 2 內嵌進 AAB，這裡只輸出 .aab
 cp -f "$FINAL_AAB" "$AAB_DST"
-cp -f "$SYM_SRC" "$SYM_DST"
 
 echo "=== 6. 備份完成與檔案資訊 ==="
 ls -lh "$AAB_DST"
