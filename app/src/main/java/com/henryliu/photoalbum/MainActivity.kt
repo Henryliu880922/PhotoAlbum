@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
+        LegacyDataCleanup.run(applicationContext)
         setContent {
             val context = LocalContext.current
             val storagePermission = remember {

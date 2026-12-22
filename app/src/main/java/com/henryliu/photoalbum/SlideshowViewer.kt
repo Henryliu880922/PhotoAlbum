@@ -7,7 +7,7 @@ import android.content.IntentFilter
 import android.net.Uri
 import android.os.BatteryManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
@@ -184,8 +183,7 @@ fun SlideshowViewer(
     onZoomStateChanged: (Boolean) -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
-    faceFocusEnabled: Boolean = false,
-    faceDetectMode: FaceDetectMode = FaceDetectMode.STANDARD
+    transition: SlideTransition = SlideTransition.FADE
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -437,11 +435,15 @@ fun SlideshowViewer(
             },
         contentAlignment = Alignment.Center
     ) {
-        Crossfade(
-            targetState = currentUri,
-            animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
-            label = "PhotoCrossfade"
-        ) { targetUri ->
+        // 換照片的轉場特效（預設淡入淡出，可在設定的「幻燈片輪播」選擇推入、覆蓋、縮放等）
+        AnimatedContent(
+            targetState = SlideFrame(currentUri, currentIndex),
+            transitionSpec = { slideTransform(transition, photoUris.size) },
+            contentKey = { it.uri },
+            modifier = Modifier.fillMaxSize(),
+            label = "PhotoTransition"
+        ) { frame ->
+            val targetUri = frame.uri
             var startKenBurns by remember(targetUri) { mutableStateOf(false) }
 
             LaunchedEffect(targetUri, isSlideshowRunning) {
@@ -457,10 +459,8 @@ fun SlideshowViewer(
             val panDirection = remember(targetUri) {
                 if (targetUri.hashCode() % 2 == 0) 1f else -1f
             }
-            // 人臉置中：有偵測到人臉時，緩慢放大改以人臉為中心，並取消左右平移以免偏離人臉
-            val faceFocus = rememberFaceFocus(targetUri, faceFocusEnabled, faceDetectMode)
             val translationX by animateFloatAsState(
-                targetValue = if (startKenBurns && isSlideshowRunning && faceFocus == null) 18f * panDirection else 0f,
+                targetValue = if (startKenBurns && isSlideshowRunning) 18f * panDirection else 0f,
                 animationSpec = tween(durationMillis = 6000, easing = FastOutSlowInEasing),
                 label = "KenBurnsPanX"
             )
@@ -479,10 +479,6 @@ fun SlideshowViewer(
                     .fillMaxSize()
                     .graphicsLayer {
                         val effectiveScale = if (isZoomed) userScale else scale
-                        if (!isZoomed && faceFocus != null && size.width > 0f && size.height > 0f) {
-                            val pivot = FaceFocusMath.fitPivot(faceFocus, size.width / size.height)
-                            transformOrigin = TransformOrigin(pivot.x, pivot.y)
-                        }
                         scaleX = effectiveScale
                         scaleY = effectiveScale
                         this.translationX = if (isZoomed) userOffset.x else translationX

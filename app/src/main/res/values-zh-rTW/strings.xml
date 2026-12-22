@@ -20,6 +20,13 @@
     <string name="settings_cat_frame">相框模式</string>
     <string name="settings_cat_appearance">外觀與語言</string>
     <string name="settings_cat_other">其他</string>
+    <string name="settings_cat_source_summary">資料夾來源、隱藏資料夾</string>
+    <string name="settings_cat_display_summary">網格欄數、照片排序、瀏覽位置</string>
+    <string name="settings_cat_slideshow_summary">切換間隔、隨機洗牌、播放清單、照片資訊</string>
+    <string name="settings_cat_frame_summary">螢幕恆亮、充電自動輪播、夜間定時休眠</string>
+    <string name="settings_cat_appearance_summary">介面主題、應用程式語言</string>
+    <string name="settings_cat_other_summary">使用說明、權限、恢復預設值、關於</string>
+    <string name="cd_settings_back">返回</string>
     <string name="auto_saved">自動儲存</string>
     <string name="section_folder_source">資料夾來源（包含子資料夾）</string>
     <string name="all_folders">全部資料夾</string>
@@ -35,6 +42,14 @@
     <string name="sort_newest_first">最新優先</string>
     <string name="sort_oldest_first">最舊優先</string>
     <string name="section_slideshow_interval">幻燈片輪播切換間隔</string>
+    <string name="section_slide_transition">換場特效</string>
+    <string name="transition_fade">淡化</string>
+    <string name="transition_push">推入</string>
+    <string name="transition_push_up">向上推入</string>
+    <string name="transition_cover">覆蓋</string>
+    <string name="transition_zoom">縮放</string>
+    <string name="transition_random">隨機</string>
+    <string name="section_slide_transition_desc">切換到下一張照片時的動畫，螢幕保護程式也適用</string>
     <string name="seconds_format">%1$d 秒</string>
     <string name="keep_screen_on_title">檢視大圖時保持螢幕恆亮</string>
     <string name="keep_screen_on_desc">當作桌面電子相框播放時避免螢幕休眠</string>
@@ -152,12 +167,5 @@
     <string name="cd_favorites_filter">篩選最愛</string>
     <string name="cd_toggle_favorite">切換最愛</string>
     <string name="slideshow_shuffle_label">隨機洗牌播放</string>
-    <string name="face_focus_title">人臉置中</string>
-    <string name="face_focus_desc">縮圖與輪播放大時以人臉為中心，避免把頭切掉（只在手機上分析，不會上傳照片）</string>
-    <string name="face_detect_mode_label">偵測方式</string>
-    <string name="face_detect_standard">標準</string>
-    <string name="face_detect_enhanced">加強</string>
-    <string name="face_detect_standard_desc">手機內建偵測，省電、不佔空間，主要偵測正臉</string>
-    <string name="face_detect_enhanced_desc">側臉也抓得到；第一次使用時由 Google Play 服務下載辨識模型，下載完成前暫用標準方式</string>
 </resources>
 

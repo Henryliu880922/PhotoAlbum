@@ -25,6 +25,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -53,6 +54,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Favorite
@@ -218,14 +220,61 @@ internal fun scanDirectMediaSnapshot(
     )
 }
 
-/** 設定頁的類別標題。 */
+/** 設定頁的類別（第一層）。 */
+enum class SettingsCategory(val titleRes: Int, val summaryRes: Int) {
+    SOURCE(R.string.settings_cat_source, R.string.settings_cat_source_summary),
+    DISPLAY(R.string.settings_cat_display, R.string.settings_cat_display_summary),
+    SLIDESHOW(R.string.settings_cat_slideshow, R.string.settings_cat_slideshow_summary),
+    FRAME(R.string.settings_cat_frame, R.string.settings_cat_frame_summary),
+    APPEARANCE(R.string.settings_cat_appearance, R.string.settings_cat_appearance_summary),
+    OTHER(R.string.settings_cat_other, R.string.settings_cat_other_summary)
+}
+
+/** 設定第一層的類別列：標題、包含哪些設定的摘要，點了進入該類別。 */
 @Composable
-private fun SettingsCategoryHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary
-    )
+private fun SettingsCategoryRow(title: String, summary: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "›",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** 設定第二層的標題列：返回鍵 + 類別名稱。 */
+@Composable
+private fun SettingsCategoryTopBar(title: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.cd_settings_back)
+            )
+        }
+        Text(text = title, style = MaterialTheme.typography.titleLarge)
+    }
 }
 
 @Composable
@@ -439,6 +488,9 @@ fun PhotoAlbumApp(
         val recentShuffleIndices = remember { ArrayDeque<Int>() }
         var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", true)) }
         var showPhotoInfo by remember { mutableStateOf(prefs.getBoolean("show_photo_info", true)) }
+        var slideTransition by remember {
+            mutableStateOf(SlideTransition.fromKey(prefs.getString(SlideTransition.PREF_KEY, null)))
+        }
         var autoStartOnCharge by remember { mutableStateOf(prefs.getBoolean("auto_start_on_charge", false)) }
         var nightSleepEnabled by remember { mutableStateOf(prefs.getBoolean("night_sleep_enabled", false)) }
         var nightSleepStartHour by remember { mutableIntStateOf(prefs.getInt("night_sleep_start_hour", 23)) }
@@ -455,10 +507,6 @@ fun PhotoAlbumApp(
         )
         var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) }
         var festivalAutoEnabled by remember { mutableStateOf(prefs.getBoolean("festival_auto_theme", false)) }
-        var faceFocusEnabled by remember { mutableStateOf(prefs.getBoolean(FaceFocusSettings.KEY_ENABLED, false)) }
-        var faceDetectMode by remember {
-            mutableStateOf(FaceDetectMode.fromKey(prefs.getString(FaceFocusSettings.KEY_MODE, null)))
-        }
         val today by rememberToday()
         // 實際套用的主題：開啟節慶自動切換且今天是節慶時改用節慶主題，否則維持使用者選的主題
         val effectiveThemeMode = remember(themeMode, festivalAutoEnabled, today) {
@@ -1220,16 +1268,10 @@ fun PhotoAlbumApp(
                                     itemsIndexed(displayedPhotoUris,
                                         key = { _, uri -> uri.toString() }
                                     ) { index, uri ->
-                                        // 人臉置中：裁成正方形時以人臉為中心（關閉或沒有人臉時維持中央裁切）
-                                        val faceFocus = rememberFaceFocus(uri, faceFocusEnabled, faceDetectMode)
-                                        val cropBias = faceFocus?.let { FaceFocusMath.cropBias(it, containerAspect = 1f) }
-                                        val biasX by animateFloatAsState(cropBias?.horizontal ?: 0f, label = "FaceCropX")
-                                        val biasY by animateFloatAsState(cropBias?.vertical ?: 0f, label = "FaceCropY")
                                         AsyncImage(
                                             model = uri,
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
-                                            alignment = androidx.compose.ui.BiasAlignment(biasX, biasY),
                                             modifier = Modifier
                                                 .animateItem()
                                                 .aspectRatio(1f)
@@ -1278,226 +1320,160 @@ fun PhotoAlbumApp(
                 }
 
                 if (showSettings) {
+                    // 設定分兩層：先列出 6 個類別，點進類別才顯示該類的詳細設定
+                    var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
+                    val settingsScroll = remember(settingsCategory) { ScrollState(0) }
                     ModalBottomSheet(
                         onDismissRequest = { showSettings = false }
                     ) {
+                        // 在類別內按返回鍵先回到類別列表，而不是直接關閉設定
+                        BackHandler(enabled = settingsCategory != null) { settingsCategory = null }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(settingsScroll)
                                 .padding(horizontal = 24.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.settings_title),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                                Text(
-                                    text = stringResource(R.string.auto_saved),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-
-                            SettingsCategoryHeader(stringResource(R.string.settings_cat_source))
-
-                            // 區塊 1：資料夾來源
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.section_folder_source),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                HierarchicalFolderSelector(
-                                    visibleFolders = folderList,
-                                    selectedFolders = selectedFolders,
-                                    folderPhotoCounts = visibleFolderPhotoCounts,
-                                    totalVisiblePhotoCount = totalVisiblePhotoCount,
-                                    onSelectAll = {
-                                        saveSelectedFolders(emptySet())
-                                        resetSavedPositions()
-                                    },
-                                    onToggleFolder = { chosen ->
-                                        saveSelectedFolders(toggleFolderSelection(selectedFolders, chosen))
-                                        resetSavedPositions()
-                                    }
-                                )
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = stringResource(R.string.hidden_folders_title),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Text(
-                                    text = stringResource(R.string.hidden_folders_desc),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
+                            if (settingsCategory == null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    OutlinedButton(
-                                        onClick = { showHiddenFoldersManager = !showHiddenFoldersManager },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            if (showHiddenFoldersManager) {
-                                                stringResource(R.string.hidden_folders_collapse_btn)
-                                            } else {
-                                                stringResource(R.string.hidden_folders_manage_btn, hiddenFolders.size)
-                                            }
-                                        )
-                                    }
-                                    if (hiddenFolders.isNotEmpty()) {
-                                        TextButton(
-                                            onClick = {
-                                                saveHiddenFolders(emptySet())
-                                                resetSavedPositions()
-                                            }
-                                        ) {
-                                            Text(stringResource(R.string.hidden_folders_restore_all))
-                                        }
-                                    }
-                                }
-
-                                if (showHiddenFoldersManager) {
-                                    if (allDetectedFolders.isEmpty()) {
-                                        Text(
-                                            text = stringResource(R.string.hidden_folders_empty),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    } else {
-                                        HierarchicalHiddenFolderList(
-                                            allFolders = allDetectedFolders,
-                                            hiddenFolders = hiddenFolders,
-                                            folderPhotoCounts = allFolderPhotoCounts,
-                                            onToggleHidden = { folderPath, hide ->
-                                                val next = if (hide) hiddenFolders + folderPath else hiddenFolders - folderPath
-                                                saveHiddenFolders(next)
-                                                resetSavedPositions()
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-
-                            HorizontalDivider()
-
-                            SettingsCategoryHeader(stringResource(R.string.settings_cat_display))
-
-                            // 區塊 2：版面與排序
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.section_grid_columns),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    GRID_COLUMN_OPTIONS.forEach { count ->
-                                        FilterChip(
-                                            selected = gridColumns == count,
-                                            onClick = {
-                                                gridColumns = count
-                                                saveInt(gridColumnsPrefKey, count)
-                                            },
-                                            label = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.columns_format,
-                                                        count
-                                                    )
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = stringResource(R.string.grid_pinch_zoom_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.section_sort_order),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = sortNewestFirst,
-                                        onClick = {
-                                            sortNewestFirst = true
-                                            saveBoolean("sort_newest_first", true)
-                                        },
-                                        label = { Text(stringResource(R.string.sort_newest_first)) }
-                                    )
-                                    FilterChip(
-                                        selected = !sortNewestFirst,
-                                        onClick = {
-                                            sortNewestFirst = false
-                                            saveBoolean("sort_newest_first", false)
-                                        },
-                                        label = { Text(stringResource(R.string.sort_oldest_first)) }
-                                    )
-                                }
-                            }
-
-                            // 人臉置中：縮圖與輪播運鏡以人臉為中心（全程在手機上偵測，不上傳照片）
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = stringResource(R.string.face_focus_title),
+                                        text = stringResource(R.string.settings_title),
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.auto_saved),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                SettingsCategory.entries.forEach { category ->
+                                    SettingsCategoryRow(
+                                        title = stringResource(category.titleRes),
+                                        summary = stringResource(category.summaryRes),
+                                        onClick = { settingsCategory = category }
+                                    )
+                                }
+                            } else {
+                                SettingsCategoryTopBar(
+                                    title = stringResource(settingsCategory!!.titleRes),
+                                    onBack = { settingsCategory = null }
+                                )
+                            }
+
+                            if (settingsCategory == SettingsCategory.SOURCE) {
+                                // 區塊 1：資料夾來源
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.section_folder_source),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    HierarchicalFolderSelector(
+                                        visibleFolders = folderList,
+                                        selectedFolders = selectedFolders,
+                                        folderPhotoCounts = visibleFolderPhotoCounts,
+                                        totalVisiblePhotoCount = totalVisiblePhotoCount,
+                                        onSelectAll = {
+                                            saveSelectedFolders(emptySet())
+                                            resetSavedPositions()
+                                        },
+                                        onToggleFolder = { chosen ->
+                                            saveSelectedFolders(toggleFolderSelection(selectedFolders, chosen))
+                                            resetSavedPositions()
+                                        }
+                                    )
+
+                                    Spacer(modifier = Modifier.height(4.dp))
+
+                                    Text(
+                                        text = stringResource(R.string.hidden_folders_title),
                                         style = MaterialTheme.typography.titleSmall
                                     )
                                     Text(
-                                        text = stringResource(R.string.face_focus_desc),
+                                        text = stringResource(R.string.hidden_folders_desc),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                }
-                                Switch(
-                                    checked = faceFocusEnabled,
-                                    onCheckedChange = {
-                                        faceFocusEnabled = it
-                                        saveBoolean(FaceFocusSettings.KEY_ENABLED, it)
-                                    }
-                                )
-                            }
-                            if (faceFocusEnabled) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = stringResource(R.string.face_detect_mode_label),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FaceDetectMode.entries.forEach { mode ->
-                                            FilterChip(
-                                                selected = faceDetectMode == mode,
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedButton(
+                                            onClick = { showHiddenFoldersManager = !showHiddenFoldersManager },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(
+                                                if (showHiddenFoldersManager) {
+                                                    stringResource(R.string.hidden_folders_collapse_btn)
+                                                } else {
+                                                    stringResource(R.string.hidden_folders_manage_btn, hiddenFolders.size)
+                                                }
+                                            )
+                                        }
+                                        if (hiddenFolders.isNotEmpty()) {
+                                            TextButton(
                                                 onClick = {
-                                                    faceDetectMode = mode
-                                                    saveString(FaceFocusSettings.KEY_MODE, mode.key)
+                                                    saveHiddenFolders(emptySet())
+                                                    resetSavedPositions()
+                                                }
+                                            ) {
+                                                Text(stringResource(R.string.hidden_folders_restore_all))
+                                            }
+                                        }
+                                    }
+
+                                    if (showHiddenFoldersManager) {
+                                        if (allDetectedFolders.isEmpty()) {
+                                            Text(
+                                                text = stringResource(R.string.hidden_folders_empty),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        } else {
+                                            HierarchicalHiddenFolderList(
+                                                allFolders = allDetectedFolders,
+                                                hiddenFolders = hiddenFolders,
+                                                folderPhotoCounts = allFolderPhotoCounts,
+                                                onToggleHidden = { folderPath, hide ->
+                                                    val next = if (hide) hiddenFolders + folderPath else hiddenFolders - folderPath
+                                                    saveHiddenFolders(next)
+                                                    resetSavedPositions()
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (settingsCategory == SettingsCategory.DISPLAY) {
+                                // 區塊 2：版面與排序
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.section_grid_columns),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        GRID_COLUMN_OPTIONS.forEach { count ->
+                                            FilterChip(
+                                                selected = gridColumns == count,
+                                                onClick = {
+                                                    gridColumns = count
+                                                    saveInt(gridColumnsPrefKey, count)
                                                 },
                                                 label = {
                                                     Text(
                                                         stringResource(
-                                                            if (mode == FaceDetectMode.STANDARD) R.string.face_detect_standard
-                                                            else R.string.face_detect_enhanced
+                                                            R.string.columns_format,
+                                                            count
                                                         )
                                                     )
                                                 }
@@ -1505,324 +1481,34 @@ fun PhotoAlbumApp(
                                         }
                                     }
                                     Text(
-                                        text = stringResource(
-                                            if (faceDetectMode == FaceDetectMode.STANDARD) R.string.face_detect_standard_desc
-                                            else R.string.face_detect_enhanced_desc
-                                        ),
+                                        text = stringResource(R.string.grid_pinch_zoom_hint),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                            }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text(
-                                        text = stringResource(R.string.restore_browse_title),
+                                        text = stringResource(R.string.section_sort_order),
                                         style = MaterialTheme.typography.titleSmall
                                     )
-                                    Text(
-                                        text = stringResource(R.string.restore_browse_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = restoreBrowseEnabled,
-                                    onCheckedChange = {
-                                        restoreBrowseEnabled = it
-                                        saveBoolean(ViewerPositionStore.KEY_RESTORE_BROWSE, it)
-                                    }
-                                )
-                            }
-
-                            if (photoUris.isNotEmpty() && savedBrowseIndex > 0) {
-                                OutlinedButton(
-                                    onClick = {
-                                        savedBrowseIndex = 0
-                                        prefs.edit {
-                                            putInt(ViewerPositionStore.KEY_BROWSE_INDEX, 0)
-                                            remove(ViewerPositionStore.KEY_BROWSE_URI)
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            R.string.reset_browse_position_format,
-                                            savedBrowseIndex + 1
-                                        )
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider()
-
-                            SettingsCategoryHeader(stringResource(R.string.settings_cat_slideshow))
-
-                            // 區塊 3：幻燈片輪播設定
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.slideshow_shuffle_label),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Switch(
-                                        checked = slideshowShuffle,
-                                        onCheckedChange = { checked ->
-                                            slideshowShuffle = checked
-                                            recentShuffleIndices.clear()
-                                            prefs.edit { putBoolean("slideshow_shuffle", checked) }
-                                        }
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(R.string.section_slideshow_interval),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(3, 5, 10, 30).forEach { sec ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(
-                                            selected = slideshowSeconds == sec,
+                                            selected = sortNewestFirst,
                                             onClick = {
-                                                slideshowSeconds = sec
-                                                saveInt("slideshow_seconds", sec)
+                                                sortNewestFirst = true
+                                                saveBoolean("sort_newest_first", true)
                                             },
-                                            label = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.seconds_format,
-                                                        sec
-                                                    )
-                                                )
-                                            }
+                                            label = { Text(stringResource(R.string.sort_newest_first)) }
                                         )
-                                    }
-                                }
-                            }
-
-                            SlideshowPlaylistSettings(
-                                config = playlistConfig,
-                                onConfigChange = { updatePlaylistConfig(it) },
-                                folderList = folderList,
-                                folderPhotoCounts = visibleFolderPhotoCounts,
-                                totalVisiblePhotoCount = totalVisiblePhotoCount,
-                                matchingCount = playlistUris?.size
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.show_photo_info_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.show_photo_info_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = showPhotoInfo,
-                                    onCheckedChange = {
-                                        showPhotoInfo = it
-                                        saveBoolean("show_photo_info", it)
-                                    }
-                                )
-                            }
-
-                            if (photoUris.isNotEmpty() && savedLastIndex > 0) {
-                                OutlinedButton(
-                                    onClick = {
-                                        savedLastIndex = 0
-                                        saveInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            R.string.reset_last_position_format,
-                                            savedLastIndex + 1
+                                        FilterChip(
+                                            selected = !sortNewestFirst,
+                                            onClick = {
+                                                sortNewestFirst = false
+                                                saveBoolean("sort_newest_first", false)
+                                            },
+                                            label = { Text(stringResource(R.string.sort_oldest_first)) }
                                         )
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider()
-
-                            SettingsCategoryHeader(stringResource(R.string.settings_cat_frame))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.keep_screen_on_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.keep_screen_on_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = keepScreenOn,
-                                    onCheckedChange = {
-                                        keepScreenOn = it
-                                        saveBoolean("keep_screen_on", it)
-                                    }
-                                )
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.section_charging_slideshow),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = stringResource(R.string.auto_start_on_charge_title),
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.auto_start_on_charge_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Switch(
-                                        checked = autoStartOnCharge,
-                                        onCheckedChange = {
-                                            autoStartOnCharge = it
-                                            saveBoolean("auto_start_on_charge", it)
-                                        }
-                                    )
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        val dreamIntent = Intent(Settings.ACTION_DREAM_SETTINGS)
-                                        val fallbackIntent = Intent(Settings.ACTION_DISPLAY_SETTINGS)
-                                        try {
-                                            context.startActivity(dreamIntent)
-                                        } catch (_: Exception) {
-                                            try {
-                                                context.startActivity(fallbackIntent)
-                                            } catch (_: Exception) {
-                                            }
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(stringResource(R.string.open_system_screensaver_btn))
-                                }
-                                Text(
-                                    text = stringResource(R.string.system_screensaver_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.night_sleep_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.night_sleep_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = nightSleepEnabled,
-                                    onCheckedChange = {
-                                        nightSleepEnabled = it
-                                        saveBoolean("night_sleep_enabled", it)
-                                    }
-                                )
-                            }
-
-                            if (nightSleepEnabled) {
-                                // 從 Compose 的 Configuration 讀語系，切換語言時會即時重組
-                                val timeLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0)
-                                val startFormatted = String.format(
-                                    timeLocale,
-                                    "%02d:%02d",
-                                    nightSleepStartHour,
-                                    nightSleepStartMinute
-                                )
-                                val endFormatted = String.format(
-                                    timeLocale,
-                                    "%02d:%02d",
-                                    nightSleepEndHour,
-                                    nightSleepEndMinute
-                                )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            android.app.TimePickerDialog(
-                                                context,
-                                                { _, h, m ->
-                                                    nightSleepStartHour = h
-                                                    nightSleepStartMinute = m
-                                                    saveInt("night_sleep_start_hour", h)
-                                                    saveInt("night_sleep_start_minute", m)
-                                                },
-                                                nightSleepStartHour,
-                                                nightSleepStartMinute,
-                                                true
-                                            ).show()
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(stringResource(R.string.night_sleep_start_label, startFormatted))
-                                    }
-                                    OutlinedButton(
-                                        onClick = {
-                                            android.app.TimePickerDialog(
-                                                context,
-                                                { _, h, m ->
-                                                    nightSleepEndHour = h
-                                                    nightSleepEndMinute = m
-                                                    saveInt("night_sleep_end_hour", h)
-                                                    saveInt("night_sleep_end_minute", m)
-                                                },
-                                                nightSleepEndHour,
-                                                nightSleepEndMinute,
-                                                true
-                                            ).show()
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(stringResource(R.string.night_sleep_end_label, endFormatted))
                                     }
                                 }
 
@@ -1833,313 +1519,644 @@ fun PhotoAlbumApp(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = stringResource(R.string.night_sleep_clock_title),
+                                            text = stringResource(R.string.restore_browse_title),
                                             style = MaterialTheme.typography.titleSmall
                                         )
                                         Text(
-                                            text = stringResource(R.string.night_sleep_clock_desc),
+                                            text = stringResource(R.string.restore_browse_desc),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                     Switch(
-                                        checked = nightSleepShowClock,
+                                        checked = restoreBrowseEnabled,
                                         onCheckedChange = {
-                                            nightSleepShowClock = it
-                                            saveBoolean("night_sleep_show_clock", it)
+                                            restoreBrowseEnabled = it
+                                            saveBoolean(ViewerPositionStore.KEY_RESTORE_BROWSE, it)
                                         }
                                     )
                                 }
+
+                                if (photoUris.isNotEmpty() && savedBrowseIndex > 0) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            savedBrowseIndex = 0
+                                            prefs.edit {
+                                                putInt(ViewerPositionStore.KEY_BROWSE_INDEX, 0)
+                                                remove(ViewerPositionStore.KEY_BROWSE_URI)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                R.string.reset_browse_position_format,
+                                                savedBrowseIndex + 1
+                                            )
+                                        )
+                                    }
+                                }
                             }
 
-                            HorizontalDivider()
+                            if (settingsCategory == SettingsCategory.SLIDESHOW) {
+                                // 區塊 3：幻燈片輪播設定
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.slideshow_shuffle_label),
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Switch(
+                                            checked = slideshowShuffle,
+                                            onCheckedChange = { checked ->
+                                                slideshowShuffle = checked
+                                                recentShuffleIndices.clear()
+                                                prefs.edit { putBoolean("slideshow_shuffle", checked) }
+                                            }
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.section_slideshow_interval),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(3, 5, 10, 30).forEach { sec ->
+                                            FilterChip(
+                                                selected = slideshowSeconds == sec,
+                                                onClick = {
+                                                    slideshowSeconds = sec
+                                                    saveInt("slideshow_seconds", sec)
+                                                },
+                                                label = {
+                                                    Text(
+                                                        stringResource(
+                                                            R.string.seconds_format,
+                                                            sec
+                                                        )
+                                                    )
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
 
-                            SettingsCategoryHeader(stringResource(R.string.settings_cat_appearance))
+                                // 換場特效：類似簡報的切換動畫（預設淡入淡出，與原本相同）
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.section_slide_transition),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        SlideTransition.entries.forEach { effect ->
+                                            FilterChip(
+                                                selected = slideTransition == effect,
+                                                onClick = {
+                                                    slideTransition = effect
+                                                    saveString(SlideTransition.PREF_KEY, effect.key)
+                                                },
+                                                label = { Text(stringResource(effect.labelRes)) }
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.section_slide_transition_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
 
-                            // 區塊 4：外觀主題（LINE 風格色票預覽卡片 + 主題小舖入口）
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                SlideshowPlaylistSettings(
+                                    config = playlistConfig,
+                                    onConfigChange = { updatePlaylistConfig(it) },
+                                    folderList = folderList,
+                                    folderPhotoCounts = visibleFolderPhotoCounts,
+                                    totalVisiblePhotoCount = totalVisiblePhotoCount,
+                                    matchingCount = playlistUris?.size
+                                )
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.section_theme),
-                                        style = MaterialTheme.typography.titleSmall
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.show_photo_info_title),
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.show_photo_info_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = showPhotoInfo,
+                                        onCheckedChange = {
+                                            showPhotoInfo = it
+                                            saveBoolean("show_photo_info", it)
+                                        }
                                     )
-                                    FilledTonalButton(
+                                }
+
+                                if (photoUris.isNotEmpty() && savedLastIndex > 0) {
+                                    OutlinedButton(
                                         onClick = {
-                                            showSettings = false
-                                            showThemeStore = true
+                                            savedLastIndex = 0
+                                            saveInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)
                                         },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(34.dp)
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.theme_store_title) + " ›",
-                                            style = MaterialTheme.typography.labelMedium
+                                            stringResource(
+                                                R.string.reset_last_position_format,
+                                                savedLastIndex + 1
+                                            )
                                         )
                                     }
                                 }
+                            }
+
+                            if (settingsCategory == SettingsCategory.FRAME) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    ALL_ALBUM_THEMES.forEach { spec ->
-                                        val isSelected = themeMode == spec.id
-                                        Surface(
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.keep_screen_on_title),
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.keep_screen_on_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = keepScreenOn,
+                                        onCheckedChange = {
+                                            keepScreenOn = it
+                                            saveBoolean("keep_screen_on", it)
+                                        }
+                                    )
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.section_charging_slideshow),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.auto_start_on_charge_title),
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.auto_start_on_charge_desc),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = autoStartOnCharge,
+                                            onCheckedChange = {
+                                                autoStartOnCharge = it
+                                                saveBoolean("auto_start_on_charge", it)
+                                            }
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val dreamIntent = Intent(Settings.ACTION_DREAM_SETTINGS)
+                                            val fallbackIntent = Intent(Settings.ACTION_DISPLAY_SETTINGS)
+                                            try {
+                                                context.startActivity(dreamIntent)
+                                            } catch (_: Exception) {
+                                                try {
+                                                    context.startActivity(fallbackIntent)
+                                                } catch (_: Exception) {
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(stringResource(R.string.open_system_screensaver_btn))
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.system_screensaver_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = stringResource(R.string.night_sleep_title),
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.night_sleep_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = nightSleepEnabled,
+                                        onCheckedChange = {
+                                            nightSleepEnabled = it
+                                            saveBoolean("night_sleep_enabled", it)
+                                        }
+                                    )
+                                }
+
+                                if (nightSleepEnabled) {
+                                    // 從 Compose 的 Configuration 讀語系，切換語言時會即時重組
+                                    val timeLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.get(0)
+                                    val startFormatted = String.format(
+                                        timeLocale,
+                                        "%02d:%02d",
+                                        nightSleepStartHour,
+                                        nightSleepStartMinute
+                                    )
+                                    val endFormatted = String.format(
+                                        timeLocale,
+                                        "%02d:%02d",
+                                        nightSleepEndHour,
+                                        nightSleepEndMinute
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedButton(
                                             onClick = {
-                                                themeMode = spec.id
-                                                saveInt("theme_mode", spec.id)
+                                                android.app.TimePickerDialog(
+                                                    context,
+                                                    { _, h, m ->
+                                                        nightSleepStartHour = h
+                                                        nightSleepStartMinute = m
+                                                        saveInt("night_sleep_start_hour", h)
+                                                        saveInt("night_sleep_start_minute", m)
+                                                    },
+                                                    nightSleepStartHour,
+                                                    nightSleepStartMinute,
+                                                    true
+                                                ).show()
                                             },
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            modifier = Modifier
-                                                .width(92.dp)
-                                                .border(
-                                                    width = if (isSelected) 2.5.dp else 1.dp,
-                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                                    shape = RoundedCornerShape(14.dp)
-                                                )
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            Column(
-                                                modifier = Modifier.padding(8.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            Text(stringResource(R.string.night_sleep_start_label, startFormatted))
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                android.app.TimePickerDialog(
+                                                    context,
+                                                    { _, h, m ->
+                                                        nightSleepEndHour = h
+                                                        nightSleepEndMinute = m
+                                                        saveInt("night_sleep_end_hour", h)
+                                                        saveInt("night_sleep_end_minute", m)
+                                                    },
+                                                    nightSleepEndHour,
+                                                    nightSleepEndMinute,
+                                                    true
+                                                ).show()
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(stringResource(R.string.night_sleep_end_label, endFormatted))
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.night_sleep_clock_title),
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.night_sleep_clock_desc),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = nightSleepShowClock,
+                                            onCheckedChange = {
+                                                nightSleepShowClock = it
+                                                saveBoolean("night_sleep_show_clock", it)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (settingsCategory == SettingsCategory.APPEARANCE) {
+                                // 區塊 4：外觀主題（LINE 風格色票預覽卡片 + 主題小舖入口）
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.section_theme),
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        FilledTonalButton(
+                                            onClick = {
+                                                showSettings = false
+                                                showThemeStore = true
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                                            modifier = Modifier.height(34.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.theme_store_title) + " ›",
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        ALL_ALBUM_THEMES.forEach { spec ->
+                                            val isSelected = themeMode == spec.id
+                                            Surface(
+                                                onClick = {
+                                                    themeMode = spec.id
+                                                    saveInt("theme_mode", spec.id)
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                modifier = Modifier
+                                                    .width(92.dp)
+                                                    .border(
+                                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                                        shape = RoundedCornerShape(14.dp)
+                                                    )
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(44.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(spec.previewBg)
-                                                        .border(1.dp, Color.Gray.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                                                Column(
+                                                    modifier = Modifier.padding(8.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
                                                     Box(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .height(13.dp)
-                                                            .background(spec.previewHeader)
-                                                    )
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .align(Alignment.BottomCenter)
-                                                            .padding(bottom = 5.dp),
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                            .height(44.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(spec.previewBg)
+                                                            .border(1.dp, Color.Gray.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                                                     ) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .size(15.dp)
-                                                                .clip(RoundedCornerShape(3.dp))
-                                                                .background(spec.previewAccent.copy(alpha = 0.8f))
+                                                                .fillMaxWidth()
+                                                                .height(13.dp)
+                                                                .background(spec.previewHeader)
                                                         )
-                                                        Box(
+                                                        Row(
                                                             modifier = Modifier
-                                                                .size(15.dp)
-                                                                .clip(RoundedCornerShape(3.dp))
-                                                                .background(spec.previewAccent.copy(alpha = 0.45f))
-                                                        )
-                                                    }
-                                                    if (isSelected) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .align(Alignment.TopEnd)
-                                                                .padding(3.dp)
-                                                                .size(16.dp)
-                                                                .clip(CircleShape)
-                                                                .background(MaterialTheme.colorScheme.primary),
-                                                            contentAlignment = Alignment.Center
+                                                                .align(Alignment.BottomCenter)
+                                                                .padding(bottom = 5.dp),
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                         ) {
-                                                            Icon(
-                                                                imageVector = Icons.Default.Check,
-                                                                contentDescription = null,
-                                                                tint = MaterialTheme.colorScheme.onPrimary,
-                                                                modifier = Modifier.size(11.dp)
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(15.dp)
+                                                                    .clip(RoundedCornerShape(3.dp))
+                                                                    .background(spec.previewAccent.copy(alpha = 0.8f))
+                                                            )
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(15.dp)
+                                                                    .clip(RoundedCornerShape(3.dp))
+                                                                    .background(spec.previewAccent.copy(alpha = 0.45f))
                                                             )
                                                         }
+                                                        if (isSelected) {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.TopEnd)
+                                                                    .padding(3.dp)
+                                                                    .size(16.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(MaterialTheme.colorScheme.primary),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Icon(
+                                                                    imageVector = Icons.Default.Check,
+                                                                    contentDescription = null,
+                                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                                    modifier = Modifier.size(11.dp)
+                                                                )
+                                                            }
+                                                        }
                                                     }
+                                                    Text(
+                                                        text = stringResource(spec.nameRes),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
-                                                Text(
-                                                    text = stringResource(spec.nameRes),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            // 區塊 4-2：應用程式語言（即時無閃爍切換）
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.section_language),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    val langOptions = listOf(
-                                        "system" to stringResource(R.string.lang_system),
-                                        "zh-TW" to stringResource(R.string.lang_zh_tw),
-                                        "en" to stringResource(R.string.lang_en)
+                                // 區塊 4-2：應用程式語言（即時無閃爍切換）
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.section_language),
+                                        style = MaterialTheme.typography.titleSmall
                                     )
-                                    langOptions.forEach { (tag, label) ->
-                                        FilterChip(
-                                            selected = selectedLangTag == tag,
-                                            onClick = {
-                                                if (selectedLangTag != tag) {
-                                                    applyAppLanguage(context, tag)
-                                                    selectedLangTag = tag
-                                                    saveString("app_language", tag)
-                                                    val localeList = if (tag == "system") {
-                                                        LocaleListCompat.getEmptyLocaleList()
-                                                    } else {
-                                                        LocaleListCompat.forLanguageTags(tag)
-                                                    }
-                                                    AppCompatDelegate.setApplicationLocales(localeList)
-                                                }
-                                            },
-                                            label = { Text(label) }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        val langOptions = listOf(
+                                            "system" to stringResource(R.string.lang_system),
+                                            "zh-TW" to stringResource(R.string.lang_zh_tw),
+                                            "en" to stringResource(R.string.lang_en)
                                         )
+                                        langOptions.forEach { (tag, label) ->
+                                            FilterChip(
+                                                selected = selectedLangTag == tag,
+                                                onClick = {
+                                                    if (selectedLangTag != tag) {
+                                                        applyAppLanguage(context, tag)
+                                                        selectedLangTag = tag
+                                                        saveString("app_language", tag)
+                                                        val localeList = if (tag == "system") {
+                                                            LocaleListCompat.getEmptyLocaleList()
+                                                        } else {
+                                                            LocaleListCompat.forLanguageTags(tag)
+                                                        }
+                                                        AppCompatDelegate.setApplicationLocales(localeList)
+                                                    }
+                                                },
+                                                label = { Text(label) }
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            HorizontalDivider()
-
-                            SettingsCategoryHeader(stringResource(R.string.settings_cat_other))
-
-                            // 區塊 5：權限與重置管理
-                            OutlinedButton(
-                                onClick = {
-                                    showSettings = false
-                                    showWelcomeGuide = true
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(stringResource(R.string.view_welcome_guide_btn))
-                            }
-
-                            OutlinedButton(
-                                onClick = {
-                                    val intent = Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.fromParts("package", context.packageName, null)
-                                    )
-                                    context.startActivity(intent)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(stringResource(R.string.manage_permissions_system))
-                            }
-
-                            TextButton(
-                                onClick = {
-                                    prefs.edit { clear() }
-                                    gridColumns = defaultColsForOrientation
-                                    sortNewestFirst = true
-                                    selectedFolders = emptySet()
-                                    slideshowSeconds = 5
-                                    slideshowShuffle = false
-                                    recentShuffleIndices.clear()
-                                    favoriteUris = emptySet()
-                                    showFavoritesOnly = false
-                                    playlistConfig = SlideshowPlaylistConfig()
-                                    keepScreenOn = true
-                                    showPhotoInfo = true
-                                    autoStartOnCharge = false
-                                    nightSleepEnabled = false
-                                    nightSleepStartHour = 23
-                                    nightSleepStartMinute = 0
-                                    nightSleepEndHour = 7
-                                    nightSleepEndMinute = 0
-                                    nightSleepShowClock = true
-                                    themeMode = 0
-                                    festivalAutoEnabled = false
-                                    faceFocusEnabled = false
-                                    faceDetectMode = FaceDetectMode.STANDARD
-                                    savedLastIndex = 0
-                                    savedBrowseIndex = 0
-                                    restoreBrowseEnabled = false
-                                    applyAppLanguage(context, "system")
-                                    selectedLangTag = "system"
-                                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.reset_all_settings),
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-
-                            // 區塊 6：APP 資訊
-                            val versionName = BuildConfig.VERSION_NAME
-                            val buildNumber = BuildConfig.BUILD_NUMBER.toLong()
-
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.about_app_title),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            if (settingsCategory == SettingsCategory.OTHER) {
+                                // 區塊 5：權限與重置管理
+                                OutlinedButton(
+                                    onClick = {
+                                        showSettings = false
+                                        showWelcomeGuide = true
+                                    },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    Text(stringResource(R.string.view_welcome_guide_btn))
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null)
+                                        )
+                                        context.startActivity(intent)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.manage_permissions_system))
+                                }
+
+                                TextButton(
+                                    onClick = {
+                                        prefs.edit { clear() }
+                                        gridColumns = defaultColsForOrientation
+                                        sortNewestFirst = true
+                                        selectedFolders = emptySet()
+                                        slideshowSeconds = 5
+                                        slideshowShuffle = false
+                                        recentShuffleIndices.clear()
+                                        favoriteUris = emptySet()
+                                        showFavoritesOnly = false
+                                        playlistConfig = SlideshowPlaylistConfig()
+                                        keepScreenOn = true
+                                        showPhotoInfo = true
+                                        slideTransition = SlideTransition.FADE
+                                        autoStartOnCharge = false
+                                        nightSleepEnabled = false
+                                        nightSleepStartHour = 23
+                                        nightSleepStartMinute = 0
+                                        nightSleepEndHour = 7
+                                        nightSleepEndMinute = 0
+                                        nightSleepShowClock = true
+                                        themeMode = 0
+                                        festivalAutoEnabled = false
+                                        savedLastIndex = 0
+                                        savedBrowseIndex = 0
+                                        restoreBrowseEnabled = false
+                                        applyAppLanguage(context, "system")
+                                        selectedLangTag = "system"
+                                        AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.reset_all_settings),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                }
+
+                                // 區塊 6：APP 資訊
+                                val versionName = BuildConfig.VERSION_NAME
+                                val buildNumber = BuildConfig.BUILD_NUMBER.toLong()
+
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.about_app_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Surface(
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                        Column(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(
-                                                text = stringResource(R.string.app_name),
-                                                style = MaterialTheme.typography.titleMedium
-                                            )
-                                            Text(
-                                                text = if (buildNumber >= 2L) {
-                                                    "v$versionName (Build $buildNumber)"
-                                                } else {
-                                                    "v$versionName"
-                                                },
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.version_name_format, versionName),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            if (buildNumber >= 2L) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
                                                 Text(
-                                                    text = stringResource(R.string.build_number_format, buildNumber),
+                                                    text = stringResource(R.string.app_name),
+                                                    style = MaterialTheme.typography.titleMedium
+                                                )
+                                                Text(
+                                                    text = if (buildNumber >= 2L) {
+                                                        "v$versionName (Build $buildNumber)"
+                                                    } else {
+                                                        "v$versionName"
+                                                    },
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.version_name_format, versionName),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
+                                                if (buildNumber >= 2L) {
+                                                    Text(
+                                                        text = stringResource(R.string.build_number_format, buildNumber),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
                                             }
+                                            Text(
+                                                text = stringResource(R.string.developer_info),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
-                                        Text(
-                                            text = stringResource(R.string.developer_info),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
                                     }
                                 }
                             }
@@ -2210,9 +2227,7 @@ fun PhotoAlbumApp(
                         onToggleOverlay = { showViewerOverlay = !showViewerOverlay },
                         onChangeIndex = {},
                         onExitViewer = onConsumeExternalImageUri,
-                        showPhotoInfo = showPhotoInfo,
-                        faceFocusEnabled = faceFocusEnabled,
-                        faceDetectMode = faceDetectMode
+                        showPhotoInfo = showPhotoInfo
                     )
                 }
 
@@ -2239,8 +2254,7 @@ fun PhotoAlbumApp(
                             isNightSleepActive = isNightSleepActive,
                             showNightSleepClock = nightSleepShowClock,
                             showPhotoInfo = showPhotoInfo,
-                            faceFocusEnabled = faceFocusEnabled,
-                            faceDetectMode = faceDetectMode,
+                            transition = slideTransition,
                             onZoomStateChanged = { zoomed ->
                                 if (zoomed) {
                                     if (isSlideshowRunning) {

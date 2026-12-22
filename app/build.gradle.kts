@@ -106,8 +106,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.exifinterface)
-    // 人臉置中「加強」模式：Google Play 服務提供的 ML Kit 人臉偵測（模型由 Play 服務下載，App 只增加約 1 MB）
-    implementation(libs.mlkit.face.detection)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.ui.test.junit4.android)

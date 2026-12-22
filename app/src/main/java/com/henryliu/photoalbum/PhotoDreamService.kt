@@ -96,8 +96,7 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
     val slideshowSeconds = remember { prefs.getInt("slideshow_seconds", 5) }
     val slideshowShuffle = remember { prefs.getBoolean("slideshow_shuffle", false) }
     val showPhotoInfo = remember { prefs.getBoolean("show_photo_info", true) }
-    val faceFocusEnabled = remember { prefs.getBoolean(FaceFocusSettings.KEY_ENABLED, false) }
-    val faceDetectMode = remember { FaceDetectMode.fromKey(prefs.getString(FaceFocusSettings.KEY_MODE, null)) }
+    val slideTransition = remember { SlideTransition.fromKey(prefs.getString(SlideTransition.PREF_KEY, null)) }
     val nightSleepEnabled = remember { prefs.getBoolean("night_sleep_enabled", false) }
     val nightSleepStartHour = remember { prefs.getInt("night_sleep_start_hour", 23) }
     val nightSleepStartMinute = remember { prefs.getInt("night_sleep_start_minute", 0) }
@@ -211,8 +210,7 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
                 isNightSleepActive = isNightSleepActive,
                 showNightSleepClock = nightSleepShowClock,
                 showPhotoInfo = showPhotoInfo,
-                faceFocusEnabled = faceFocusEnabled,
-                faceDetectMode = faceDetectMode
+                transition = slideTransition
             )
         }
     }

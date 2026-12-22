@@ -20,6 +20,13 @@
     <string name="settings_cat_frame">Photo Frame Mode</string>
     <string name="settings_cat_appearance">Appearance &amp; Language</string>
     <string name="settings_cat_other">Other</string>
+    <string name="settings_cat_source_summary">Folders and hidden folders</string>
+    <string name="settings_cat_display_summary">Grid columns, sort order and browsing position</string>
+    <string name="settings_cat_slideshow_summary">Interval, shuffle, playlist and photo info</string>
+    <string name="settings_cat_frame_summary">Keep screen on, charging auto-start and night sleep</string>
+    <string name="settings_cat_appearance_summary">Theme and app language</string>
+    <string name="settings_cat_other_summary">Guide, permissions, reset and about</string>
+    <string name="cd_settings_back">Back</string>
     <string name="auto_saved">Auto-saved</string>
     <string name="section_folder_source">Folder Source (Including Subfolders)</string>
     <string name="all_folders">All Folders</string>
@@ -35,6 +42,14 @@
     <string name="sort_newest_first">Newest First</string>
     <string name="sort_oldest_first">Oldest First</string>
     <string name="section_slideshow_interval">Slideshow Interval</string>
+    <string name="section_slide_transition">Slide Transition</string>
+    <string name="transition_fade">Fade</string>
+    <string name="transition_push">Push</string>
+    <string name="transition_push_up">Push Up</string>
+    <string name="transition_cover">Cover</string>
+    <string name="transition_zoom">Zoom</string>
+    <string name="transition_random">Random</string>
+    <string name="section_slide_transition_desc">The animation when moving to the next photo. Also applies to the screensaver</string>
     <string name="seconds_format">%1$ds</string>
     <string name="keep_screen_on_title">Keep Screen On in Viewer</string>
     <string name="keep_screen_on_desc">Prevent sleep when used as a digital photo frame</string>
@@ -152,11 +167,4 @@
     <string name="cd_favorites_filter">Favorites filter</string>
     <string name="cd_toggle_favorite">Toggle favorite</string>
     <string name="slideshow_shuffle_label">Shuffle slideshow</string>
-    <string name="face_focus_title">Face centering</string>
-    <string name="face_focus_desc">Keep faces in the middle of thumbnails and slideshow zoom so heads don\'t get cut off (analysed on your device, photos are never uploaded)</string>
-    <string name="face_detect_mode_label">Detection</string>
-    <string name="face_detect_standard">Standard</string>
-    <string name="face_detect_enhanced">Enhanced</string>
-    <string name="face_detect_standard_desc">Built into your phone. Saves battery and space, mainly finds front-facing faces</string>
-    <string name="face_detect_enhanced_desc">Also finds faces in profile. Google Play services downloads the model on first use; Standard is used until it\'s ready</string>
 </resources>
