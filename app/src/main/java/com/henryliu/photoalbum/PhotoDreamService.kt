@@ -111,6 +111,8 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
         FestivalCalendar.resolveThemeMode(selectedThemeMode, festivalAutoEnabled, today)
     }
 
+    val festivalEffectEnabled = remember { prefs.getBoolean(FestivalEffect.PREF_KEY, false) }
+
     val isNightSleepActive = rememberIsNightSleepActive(
         enabled = nightSleepEnabled,
         startHour = nightSleepStartHour,
@@ -210,7 +212,8 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
                 isNightSleepActive = isNightSleepActive,
                 showNightSleepClock = nightSleepShowClock,
                 showPhotoInfo = showPhotoInfo,
-                transition = slideTransition
+                transition = slideTransition,
+                festivalEffect = FestivalEffect.forTheme(festivalEffectEnabled, themeMode)
             )
         }
     }

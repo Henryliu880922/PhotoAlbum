@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -183,7 +184,8 @@ fun SlideshowViewer(
     onZoomStateChanged: (Boolean) -> Unit = {},
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
-    transition: SlideTransition = SlideTransition.FADE
+    transition: SlideTransition = SlideTransition.FADE,
+    festivalEffect: FestivalEffect? = null
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -485,6 +487,18 @@ fun SlideshowViewer(
                         this.translationY = if (isZoomed) userOffset.y else 0f
                     }
             )
+        }
+
+        // 節慶動態效果：蓋在照片上、資訊列下；只在輪播時出現，暫停、放大檢視與夜間休眠時淡出並停止繪製
+        Crossfade(
+            targetState = festivalEffect.takeIf { isSlideshowRunning && !effectiveNightSleep },
+            animationSpec = tween(durationMillis = 800),
+            modifier = Modifier.fillMaxSize(),
+            label = "FestivalEffect"
+        ) { effect ->
+            if (effect != null) {
+                FestivalEffectLayer(effect, Modifier.fillMaxSize())
+            }
         }
 
         AnimatedVisibility(

@@ -41,6 +41,8 @@ fun ThemeStoreScreen(
     festivalAutoEnabled: Boolean,
     activeFestivalThemeId: Int?,
     onFestivalAutoChange: (Boolean) -> Unit,
+    festivalEffectEnabled: Boolean,
+    onFestivalEffectChange: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     BackHandler { onDismiss() }
@@ -350,6 +352,53 @@ fun ThemeStoreScreen(
                         Switch(
                             checked = festivalAutoEnabled,
                             onCheckedChange = onFestivalAutoChange
+                        )
+                    }
+                }
+
+                // 5. 節慶動態效果（輪播時疊加飄雪等動畫）
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.festival_effect_title),
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = stringResource(R.string.festival_effect_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            // 開了卻沒套用節慶主題時說明原因，避免以為壞掉
+                            val effectiveThemeMode =
+                                activeFestivalThemeId.takeIf { festivalAutoEnabled } ?: currentThemeMode
+                            if (festivalEffectEnabled &&
+                                FestivalEffect.forTheme(true, effectiveThemeMode) == null
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.festival_effect_inactive),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = festivalEffectEnabled,
+                            onCheckedChange = onFestivalEffectChange
                         )
                     }
                 }

@@ -89,6 +89,9 @@
     <string name="festival_auto_title">Automatic holiday themes</string>
     <string name="festival_auto_desc">Switches to a holiday theme during Christmas (Dec 1–26), Lunar New Year (7 days before the eve to the Lantern Festival), Mid-Autumn (3 days before to the day) and Halloween (Oct 24–31), then returns to your chosen theme.</string>
     <string name="festival_auto_active">Current holiday: %1$s (applied automatically)</string>
+    <string name="festival_effect_title">Holiday effects</string>
+    <string name="festival_effect_desc">With a holiday theme applied, slideshows show falling snow (Christmas), petals (Lunar New Year), sky lanterns (Mid-Autumn) or bats (Halloween). Also applies to the screensaver.</string>
+    <string name="festival_effect_inactive">Not using a holiday theme now. Apply one, or turn on automatic switching during a holiday, to see the effect</string>
     <string name="manage_permissions_system">Manage Photo Permissions in System Settings</string>
     <string name="reset_all_settings">Reset All Default Settings</string>
     <string name="section_language">App Language</string>

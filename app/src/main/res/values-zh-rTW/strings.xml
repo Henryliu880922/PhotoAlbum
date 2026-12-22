@@ -89,6 +89,9 @@
     <string name="festival_auto_title">節慶主題自動切換</string>
     <string name="festival_auto_desc">聖誕節（12/1～12/26）、農曆新年（除夕前 7 天～元宵）、中秋節（前 3 天～當天）、萬聖節（10/24～10/31）期間自動換上節慶主題，結束後恢復你選擇的主題。</string>
     <string name="festival_auto_active">目前節慶：%1$s（已自動套用）</string>
+    <string name="festival_effect_title">節慶動態效果</string>
+    <string name="festival_effect_desc">套用節慶主題時，輪播畫面會出現飄雪（聖誕）、落花（新春）、天燈（中秋）或蝙蝠（萬聖），螢幕保護程式也適用。</string>
+    <string name="festival_effect_inactive">目前不是節慶主題，套用節慶主題或在節慶期間開啟自動切換後才會出現</string>
     <string name="manage_permissions_system">前往系統設定管理照片權限</string>
     <string name="reset_all_settings">恢復所有預設設定</string>
     <string name="section_language">應用程式語言</string>

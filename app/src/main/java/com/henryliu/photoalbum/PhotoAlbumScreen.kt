@@ -507,6 +507,7 @@ fun PhotoAlbumApp(
         )
         var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) }
         var festivalAutoEnabled by remember { mutableStateOf(prefs.getBoolean("festival_auto_theme", false)) }
+        var festivalEffectEnabled by remember { mutableStateOf(prefs.getBoolean(FestivalEffect.PREF_KEY, false)) }
         val today by rememberToday()
         // 實際套用的主題：開啟節慶自動切換且今天是節慶時改用節慶主題，否則維持使用者選的主題
         val effectiveThemeMode = remember(themeMode, festivalAutoEnabled, today) {
@@ -2082,6 +2083,7 @@ fun PhotoAlbumApp(
                                         nightSleepShowClock = true
                                         themeMode = 0
                                         festivalAutoEnabled = false
+                                        festivalEffectEnabled = false
                                         savedLastIndex = 0
                                         savedBrowseIndex = 0
                                         restoreBrowseEnabled = false
@@ -2180,6 +2182,11 @@ fun PhotoAlbumApp(
                             festivalAutoEnabled = enabled
                             saveBoolean("festival_auto_theme", enabled)
                         },
+                        festivalEffectEnabled = festivalEffectEnabled,
+                        onFestivalEffectChange = { enabled ->
+                            festivalEffectEnabled = enabled
+                            saveBoolean(FestivalEffect.PREF_KEY, enabled)
+                        },
                         onDismiss = { showThemeStore = false }
                     )
                 }
@@ -2255,6 +2262,7 @@ fun PhotoAlbumApp(
                             showNightSleepClock = nightSleepShowClock,
                             showPhotoInfo = showPhotoInfo,
                             transition = slideTransition,
+                            festivalEffect = FestivalEffect.forTheme(festivalEffectEnabled, effectiveThemeMode),
                             onZoomStateChanged = { zoomed ->
                                 if (zoomed) {
                                     if (isSlideshowRunning) {
