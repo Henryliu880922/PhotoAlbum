@@ -4,6 +4,8 @@
     <string name="all_photos">全部照片</string>
     <string name="photo_count_format">%1$s (%2$d 張)</string>
     <string name="cd_resume_slideshow">繼續播放幻燈片</string>
+    <string name="cd_play_from_here">從這張開始播放</string>
+    <string name="cd_jump_to_play_position">跳到播放位置</string>
     <string name="cd_refresh">重新整理</string>
     <string name="cd_settings">設定</string>
     <string name="permission_required_message">需要相簿讀取權限才能顯示照片</string>
@@ -12,6 +14,12 @@
 
     <!-- 相簿設定面板 -->
     <string name="settings_title">相簿設定</string>
+    <string name="settings_cat_source">相簿來源</string>
+    <string name="settings_cat_display">相簿顯示</string>
+    <string name="settings_cat_slideshow">幻燈片輪播</string>
+    <string name="settings_cat_frame">相框模式</string>
+    <string name="settings_cat_appearance">外觀與語言</string>
+    <string name="settings_cat_other">其他</string>
     <string name="auto_saved">自動儲存</string>
     <string name="section_folder_source">資料夾來源（包含子資料夾）</string>
     <string name="all_folders">全部資料夾</string>
@@ -31,6 +39,9 @@
     <string name="keep_screen_on_title">檢視大圖時保持螢幕恆亮</string>
     <string name="keep_screen_on_desc">當作桌面電子相框播放時避免螢幕休眠</string>
     <string name="reset_last_position_format">重置記憶播放位置（目前記憶於第 %1$d 張）</string>
+    <string name="reset_browse_position_format">重置記憶瀏覽位置（目前記憶於第 %1$d 張）</string>
+    <string name="restore_browse_title">捲回上次瀏覽的照片</string>
+    <string name="restore_browse_desc">重開 App 時，相簿自動捲到上次點縮圖瀏覽的那張照片</string>
     <string name="section_theme">介面外觀主題</string>
     <string name="theme_system">跟隨系統</string>
     <string name="theme_light">淺色模式</string>

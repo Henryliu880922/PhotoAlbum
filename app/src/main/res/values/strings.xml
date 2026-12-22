@@ -4,6 +4,8 @@
     <string name="all_photos">All Photos</string>
     <string name="photo_count_format">%1$s (%2$d)</string>
     <string name="cd_resume_slideshow">Resume slideshow</string>
+    <string name="cd_play_from_here">Play slideshow from this photo</string>
+    <string name="cd_jump_to_play_position">Jump to slideshow position</string>
     <string name="cd_refresh">Refresh</string>
     <string name="cd_settings">Settings</string>
     <string name="permission_required_message">Storage permission is required to display photos</string>
@@ -12,6 +14,12 @@
 
     <!-- Settings Sheet -->
     <string name="settings_title">Album Settings</string>
+    <string name="settings_cat_source">Album Source</string>
+    <string name="settings_cat_display">Album Display</string>
+    <string name="settings_cat_slideshow">Slideshow</string>
+    <string name="settings_cat_frame">Photo Frame Mode</string>
+    <string name="settings_cat_appearance">Appearance &amp; Language</string>
+    <string name="settings_cat_other">Other</string>
     <string name="auto_saved">Auto-saved</string>
     <string name="section_folder_source">Folder Source (Including Subfolders)</string>
     <string name="all_folders">All Folders</string>
@@ -30,7 +38,10 @@
     <string name="seconds_format">%1$ds</string>
     <string name="keep_screen_on_title">Keep Screen On in Viewer</string>
     <string name="keep_screen_on_desc">Prevent sleep when used as a digital photo frame</string>
-    <string name="reset_last_position_format">Reset Saved Position (Currently #%1$d)</string>
+    <string name="reset_last_position_format">Reset Saved Slideshow Position (Currently #%1$d)</string>
+    <string name="reset_browse_position_format">Reset Saved Browsing Position (Currently #%1$d)</string>
+    <string name="restore_browse_title">Return to Last Browsed Photo</string>
+    <string name="restore_browse_desc">When reopening the app, scroll the album to the photo you last viewed by tapping a thumbnail</string>
     <string name="section_theme">Appearance Theme</string>
     <string name="theme_system">Follow System</string>
     <string name="theme_light">Light Mode</string>

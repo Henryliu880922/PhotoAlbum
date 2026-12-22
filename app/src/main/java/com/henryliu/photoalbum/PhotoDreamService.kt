@@ -158,7 +158,7 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
         val savedIdx = if (playlistConfig.isActive) {
             prefs.getInt(SlideshowPlaylistStore.KEY_LAST_INDEX, 0)
         } else {
-            prefs.getInt("last_viewer_index", 0)
+            prefs.getInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)
         }
         if (playlist.isNotEmpty()) {
             currentIndex = savedIdx.coerceIn(0, playlist.lastIndex)

@@ -26,6 +26,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -53,6 +54,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Refresh
@@ -213,6 +215,16 @@ internal fun scanDirectMediaSnapshot(
         folders = folderSet.toList(),
         filePaths = allImageFiles.map { it.absolutePath },
         directFolderCounts = directFolderCounts
+    )
+}
+
+/** 設定頁的類別標題。 */
+@Composable
+private fun SettingsCategoryHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary
     )
 }
 
@@ -455,11 +467,27 @@ fun PhotoAlbumApp(
         var showWelcomeGuide by remember {
             mutableStateOf(!prefs.getBoolean("has_seen_welcome_guide", false))
         }
-        var savedLastIndex by remember { mutableIntStateOf(prefs.getInt("last_viewer_index", 0)) }
+        // 播放位置（按播放鍵輪播）與瀏覽位置（點縮圖檢視）分開記憶，互不覆蓋
+        var savedLastIndex by remember { mutableIntStateOf(prefs.getInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)) }
+        var savedBrowseIndex by remember { mutableIntStateOf(prefs.getInt(ViewerPositionStore.KEY_BROWSE_INDEX, 0)) }
+        var restoreBrowseEnabled by remember {
+            mutableStateOf(prefs.getBoolean(ViewerPositionStore.KEY_RESTORE_BROWSE, false))
+        }
 
         fun saveInt(key: String, value: Int) = prefs.edit { putInt(key, value) }
         fun saveBoolean(key: String, value: Boolean) = prefs.edit { putBoolean(key, value) }
         fun saveString(key: String, value: String?) = prefs.edit { putString(key, value) }
+
+        /** 相簿內容（資料夾選擇／隱藏）改變時，播放與瀏覽位置都歸零。 */
+        fun resetSavedPositions() {
+            savedLastIndex = 0
+            savedBrowseIndex = 0
+            prefs.edit {
+                putInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)
+                putInt(ViewerPositionStore.KEY_BROWSE_INDEX, 0)
+                remove(ViewerPositionStore.KEY_BROWSE_URI)
+            }
+        }
 
         val useDarkTheme = when (effectiveThemeMode) {
             1 -> false
@@ -487,12 +515,17 @@ fun PhotoAlbumApp(
             var playlistConfig by remember { mutableStateOf(SlideshowPlaylistStore.load(prefs)) }
             var playlistUris by remember { mutableStateOf<List<Uri>?>(null) } // null = 尚未計算完成
             var viewerUsesPlaylist by rememberSaveable { mutableStateOf(false) }
+            // 檢視器是否由點縮圖進入：是的話位置記在瀏覽位置，否則記在播放位置
+            var viewerIsBrowsing by rememberSaveable { mutableStateOf(false) }
             val viewerPhotoUris = if (viewerUsesPlaylist) playlistUris.orEmpty() else displayedPhotoUris
+
+            var savedPlaylistIndex by remember { mutableIntStateOf(prefs.getInt(SlideshowPlaylistStore.KEY_LAST_INDEX, 0)) }
 
             fun updatePlaylistConfig(next: SlideshowPlaylistConfig) {
                 if (next == playlistConfig) return
                 playlistConfig = next
                 SlideshowPlaylistStore.save(prefs, next)
+                savedPlaylistIndex = 0
             }
 
             val view = LocalView.current
@@ -511,11 +544,23 @@ fun PhotoAlbumApp(
             fun updateViewerIndex(newIndex: Int?) {
                 viewerIndex = newIndex
                 if (newIndex != null) {
-                    if (viewerUsesPlaylist) {
-                        saveInt(SlideshowPlaylistStore.KEY_LAST_INDEX, newIndex)
-                    } else {
-                        savedLastIndex = newIndex
-                        saveInt("last_viewer_index", newIndex)
+                    when {
+                        viewerUsesPlaylist -> {
+                            savedPlaylistIndex = newIndex
+                            saveInt(SlideshowPlaylistStore.KEY_LAST_INDEX, newIndex)
+                        }
+                        viewerIsBrowsing -> {
+                            savedBrowseIndex = newIndex
+                            val uri = displayedPhotoUris.getOrNull(newIndex)?.toString()
+                            prefs.edit {
+                                putInt(ViewerPositionStore.KEY_BROWSE_INDEX, newIndex)
+                                if (uri != null) putString(ViewerPositionStore.KEY_BROWSE_URI, uri)
+                            }
+                        }
+                        else -> {
+                            savedLastIndex = newIndex
+                            saveInt(ViewerPositionStore.KEY_PLAY_INDEX, newIndex)
+                        }
                     }
                 }
             }
@@ -529,17 +574,56 @@ fun PhotoAlbumApp(
                         return
                     }
                     viewerUsesPlaylist = true
+                    viewerIsBrowsing = false
                     val resumeIdx = prefs.getInt(SlideshowPlaylistStore.KEY_LAST_INDEX, 0)
                         .coerceIn(0, list.lastIndex)
                     updateViewerIndex(resumeIdx)
                 } else {
                     if (displayedPhotoUris.isEmpty()) return
                     viewerUsesPlaylist = false
+                    viewerIsBrowsing = false
                     updateViewerIndex(savedLastIndex.coerceIn(0, displayedPhotoUris.lastIndex))
                 }
                 recentShuffleIndices.clear()
                 isSlideshowRunning = true
                 showViewerOverlay = true
+            }
+
+            /** 從相簿畫面指定的照片開始輪播（長按縮圖），記為播放位置。 */
+            fun startSlideshowFrom(index: Int) {
+                if (index !in displayedPhotoUris.indices) return
+                viewerUsesPlaylist = false
+                viewerIsBrowsing = false
+                updateViewerIndex(index)
+                recentShuffleIndices.clear()
+                isSlideshowRunning = true
+                showViewerOverlay = true
+            }
+
+            // 上次播放到的照片在相簿畫面中的位置；沒有播放記錄或該照片不在目前相簿畫面時為 null
+            val playPositionGridIndex = remember(
+                playlistConfig, playlistUris, savedPlaylistIndex, savedLastIndex, displayedPhotoUris
+            ) {
+                ViewerPositionStore.resolvePlayPositionInAlbum(
+                    albumUris = displayedPhotoUris.map { it.toString() },
+                    playlistUris = if (playlistConfig.isActive) playlistUris.orEmpty().map { it.toString() } else null,
+                    playlistIndex = savedPlaylistIndex,
+                    playIndex = savedLastIndex
+                )
+            }
+
+            // 重開 App 時捲回上次瀏覽的照片（設定開關，預設關閉）；只在第一次載入到照片時執行一次
+            var browseRestoreDone by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(displayedPhotoUris.isNotEmpty()) {
+                if (browseRestoreDone || displayedPhotoUris.isEmpty()) return@LaunchedEffect
+                browseRestoreDone = true
+                if (!restoreBrowseEnabled) return@LaunchedEffect
+                val target = ViewerPositionStore.resolveBrowseRestoreIndex(
+                    uris = displayedPhotoUris.map { it.toString() },
+                    savedUri = prefs.getString(ViewerPositionStore.KEY_BROWSE_URI, null),
+                    savedIndex = savedBrowseIndex
+                ) ?: return@LaunchedEffect
+                pendingGridScroll = GridScrollTarget(target, 0)
             }
 
 
@@ -699,7 +783,11 @@ fun PhotoAlbumApp(
 
                     if (savedLastIndex >= finalUris.size) {
                         savedLastIndex = 0
-                        saveInt("last_viewer_index", 0)
+                        saveInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)
+                    }
+                    if (savedBrowseIndex >= finalUris.size) {
+                        savedBrowseIndex = 0
+                        saveInt(ViewerPositionStore.KEY_BROWSE_INDEX, 0)
                     }
                     val currentIdx = viewerIndex
                     if (currentIdx != null && !viewerUsesPlaylist) {
@@ -942,6 +1030,19 @@ fun PhotoAlbumApp(
                                         )
                                     }
                                 }
+                                if (playPositionGridIndex != null) {
+                                    ThemedTopBarButton(
+                                        visuals = albumVisuals,
+                                        onClick = { pendingGridScroll = GridScrollTarget(playPositionGridIndex, 0) }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = stringResource(R.string.cd_jump_to_play_position),
+                                            tint = btnIconTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
                                 ThemedTopBarButton(
                                     visuals = albumVisuals,
                                     onClick = {
@@ -1132,12 +1233,20 @@ fun PhotoAlbumApp(
                                             modifier = Modifier
                                                 .animateItem()
                                                 .aspectRatio(1f)
-                                                .clickable {
-                                                    isSlideshowRunning = false
-                                                    viewerUsesPlaylist = false
-                                                    updateViewerIndex(index)
-                                                    showViewerOverlay = true
-                                                }
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        isSlideshowRunning = false
+                                                        viewerUsesPlaylist = false
+                                                        viewerIsBrowsing = true
+                                                        updateViewerIndex(index)
+                                                        showViewerOverlay = true
+                                                    },
+                                                    onLongClick = {
+                                                        gridHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                                        startSlideshowFrom(index)
+                                                    },
+                                                    onLongClickLabel = stringResource(R.string.cd_play_from_here)
+                                                )
                                         )
                                     }
                                 }
@@ -1195,6 +1304,8 @@ fun PhotoAlbumApp(
                                 )
                             }
 
+                            SettingsCategoryHeader(stringResource(R.string.settings_cat_source))
+
                             // 區塊 1：資料夾來源
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -1208,13 +1319,11 @@ fun PhotoAlbumApp(
                                     totalVisiblePhotoCount = totalVisiblePhotoCount,
                                     onSelectAll = {
                                         saveSelectedFolders(emptySet())
-                                        savedLastIndex = 0
-                                        saveInt("last_viewer_index", 0)
+                                        resetSavedPositions()
                                     },
                                     onToggleFolder = { chosen ->
                                         saveSelectedFolders(toggleFolderSelection(selectedFolders, chosen))
-                                        savedLastIndex = 0
-                                        saveInt("last_viewer_index", 0)
+                                        resetSavedPositions()
                                     }
                                 )
 
@@ -1251,8 +1360,7 @@ fun PhotoAlbumApp(
                                         TextButton(
                                             onClick = {
                                                 saveHiddenFolders(emptySet())
-                                                savedLastIndex = 0
-                                                saveInt("last_viewer_index", 0)
+                                                resetSavedPositions()
                                             }
                                         ) {
                                             Text(stringResource(R.string.hidden_folders_restore_all))
@@ -1275,8 +1383,7 @@ fun PhotoAlbumApp(
                                             onToggleHidden = { folderPath, hide ->
                                                 val next = if (hide) hiddenFolders + folderPath else hiddenFolders - folderPath
                                                 saveHiddenFolders(next)
-                                                savedLastIndex = 0
-                                                saveInt("last_viewer_index", 0)
+                                                resetSavedPositions()
                                             }
                                         )
                                     }
@@ -1284,6 +1391,8 @@ fun PhotoAlbumApp(
                             }
 
                             HorizontalDivider()
+
+                            SettingsCategoryHeader(stringResource(R.string.settings_cat_display))
 
                             // 區塊 2：版面與排序
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1343,116 +1452,6 @@ fun PhotoAlbumApp(
                                         label = { Text(stringResource(R.string.sort_oldest_first)) }
                                     )
                                 }
-                            }
-
-                            HorizontalDivider()
-
-                            // 區塊 3：幻燈片輪播設定
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.slideshow_shuffle_label),
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                    Switch(
-                                        checked = slideshowShuffle,
-                                        onCheckedChange = { checked ->
-                                            slideshowShuffle = checked
-                                            recentShuffleIndices.clear()
-                                            prefs.edit { putBoolean("slideshow_shuffle", checked) }
-                                        }
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(R.string.section_slideshow_interval),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(3, 5, 10, 30).forEach { sec ->
-                                        FilterChip(
-                                            selected = slideshowSeconds == sec,
-                                            onClick = {
-                                                slideshowSeconds = sec
-                                                saveInt("slideshow_seconds", sec)
-                                            },
-                                            label = {
-                                                Text(
-                                                    stringResource(
-                                                        R.string.seconds_format,
-                                                        sec
-                                                    )
-                                                )
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-
-                            HorizontalDivider()
-
-                            SlideshowPlaylistSettings(
-                                config = playlistConfig,
-                                onConfigChange = { updatePlaylistConfig(it) },
-                                folderList = folderList,
-                                folderPhotoCounts = visibleFolderPhotoCounts,
-                                totalVisiblePhotoCount = totalVisiblePhotoCount,
-                                matchingCount = playlistUris?.size
-                            )
-
-                            HorizontalDivider()
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.keep_screen_on_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.keep_screen_on_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = keepScreenOn,
-                                    onCheckedChange = {
-                                        keepScreenOn = it
-                                        saveBoolean("keep_screen_on", it)
-                                    }
-                                )
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = stringResource(R.string.show_photo_info_title),
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.show_photo_info_desc),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = showPhotoInfo,
-                                    onCheckedChange = {
-                                        showPhotoInfo = it
-                                        saveBoolean("show_photo_info", it)
-                                    }
-                                )
                             }
 
                             // 人臉置中：縮圖與輪播運鏡以人臉為中心（全程在手機上偵測，不上傳照片）
@@ -1516,7 +1515,179 @@ fun PhotoAlbumApp(
                                 }
                             }
 
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.restore_browse_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.restore_browse_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = restoreBrowseEnabled,
+                                    onCheckedChange = {
+                                        restoreBrowseEnabled = it
+                                        saveBoolean(ViewerPositionStore.KEY_RESTORE_BROWSE, it)
+                                    }
+                                )
+                            }
+
+                            if (photoUris.isNotEmpty() && savedBrowseIndex > 0) {
+                                OutlinedButton(
+                                    onClick = {
+                                        savedBrowseIndex = 0
+                                        prefs.edit {
+                                            putInt(ViewerPositionStore.KEY_BROWSE_INDEX, 0)
+                                            remove(ViewerPositionStore.KEY_BROWSE_URI)
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            R.string.reset_browse_position_format,
+                                            savedBrowseIndex + 1
+                                        )
+                                    )
+                                }
+                            }
+
                             HorizontalDivider()
+
+                            SettingsCategoryHeader(stringResource(R.string.settings_cat_slideshow))
+
+                            // 區塊 3：幻燈片輪播設定
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.slideshow_shuffle_label),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Switch(
+                                        checked = slideshowShuffle,
+                                        onCheckedChange = { checked ->
+                                            slideshowShuffle = checked
+                                            recentShuffleIndices.clear()
+                                            prefs.edit { putBoolean("slideshow_shuffle", checked) }
+                                        }
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.section_slideshow_interval),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(3, 5, 10, 30).forEach { sec ->
+                                        FilterChip(
+                                            selected = slideshowSeconds == sec,
+                                            onClick = {
+                                                slideshowSeconds = sec
+                                                saveInt("slideshow_seconds", sec)
+                                            },
+                                            label = {
+                                                Text(
+                                                    stringResource(
+                                                        R.string.seconds_format,
+                                                        sec
+                                                    )
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            SlideshowPlaylistSettings(
+                                config = playlistConfig,
+                                onConfigChange = { updatePlaylistConfig(it) },
+                                folderList = folderList,
+                                folderPhotoCounts = visibleFolderPhotoCounts,
+                                totalVisiblePhotoCount = totalVisiblePhotoCount,
+                                matchingCount = playlistUris?.size
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.show_photo_info_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.show_photo_info_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = showPhotoInfo,
+                                    onCheckedChange = {
+                                        showPhotoInfo = it
+                                        saveBoolean("show_photo_info", it)
+                                    }
+                                )
+                            }
+
+                            if (photoUris.isNotEmpty() && savedLastIndex > 0) {
+                                OutlinedButton(
+                                    onClick = {
+                                        savedLastIndex = 0
+                                        saveInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            R.string.reset_last_position_format,
+                                            savedLastIndex + 1
+                                        )
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider()
+
+                            SettingsCategoryHeader(stringResource(R.string.settings_cat_frame))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.keep_screen_on_title),
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.keep_screen_on_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = keepScreenOn,
+                                    onCheckedChange = {
+                                        keepScreenOn = it
+                                        saveBoolean("keep_screen_on", it)
+                                    }
+                                )
+                            }
 
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -1570,9 +1741,6 @@ fun PhotoAlbumApp(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-
-
-                            HorizontalDivider()
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1684,63 +1852,9 @@ fun PhotoAlbumApp(
                                 }
                             }
 
-                            if (photoUris.isNotEmpty() && savedLastIndex > 0) {
-                                OutlinedButton(
-                                    onClick = {
-                                        savedLastIndex = 0
-                                        saveInt("last_viewer_index", 0)
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        stringResource(
-                                            R.string.reset_last_position_format,
-                                            savedLastIndex + 1
-                                        )
-                                    )
-                                }
-                            }
-
-                            // 區塊 4-2：應用程式語言（即時無閃爍切換）
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = stringResource(R.string.section_language),
-                                    style = MaterialTheme.typography.titleSmall
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    val langOptions = listOf(
-                                        "system" to stringResource(R.string.lang_system),
-                                        "zh-TW" to stringResource(R.string.lang_zh_tw),
-                                        "en" to stringResource(R.string.lang_en)
-                                    )
-                                    langOptions.forEach { (tag, label) ->
-                                        FilterChip(
-                                            selected = selectedLangTag == tag,
-                                            onClick = {
-                                                if (selectedLangTag != tag) {
-                                                    applyAppLanguage(context, tag)
-                                                    selectedLangTag = tag
-                                                    saveString("app_language", tag)
-                                                    val localeList = if (tag == "system") {
-                                                        LocaleListCompat.getEmptyLocaleList()
-                                                    } else {
-                                                        LocaleListCompat.forLanguageTags(tag)
-                                                    }
-                                                    AppCompatDelegate.setApplicationLocales(localeList)
-                                                }
-                                            },
-                                            label = { Text(label) }
-                                        )
-                                    }
-                                }
-                            }
-
                             HorizontalDivider()
+
+                            SettingsCategoryHeader(stringResource(R.string.settings_cat_appearance))
 
                             // 區塊 4：外觀主題（LINE 風格色票預覽卡片 + 主題小舖入口）
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1860,7 +1974,48 @@ fun PhotoAlbumApp(
                                 }
                             }
 
+                            // 區塊 4-2：應用程式語言（即時無閃爍切換）
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = stringResource(R.string.section_language),
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val langOptions = listOf(
+                                        "system" to stringResource(R.string.lang_system),
+                                        "zh-TW" to stringResource(R.string.lang_zh_tw),
+                                        "en" to stringResource(R.string.lang_en)
+                                    )
+                                    langOptions.forEach { (tag, label) ->
+                                        FilterChip(
+                                            selected = selectedLangTag == tag,
+                                            onClick = {
+                                                if (selectedLangTag != tag) {
+                                                    applyAppLanguage(context, tag)
+                                                    selectedLangTag = tag
+                                                    saveString("app_language", tag)
+                                                    val localeList = if (tag == "system") {
+                                                        LocaleListCompat.getEmptyLocaleList()
+                                                    } else {
+                                                        LocaleListCompat.forLanguageTags(tag)
+                                                    }
+                                                    AppCompatDelegate.setApplicationLocales(localeList)
+                                                }
+                                            },
+                                            label = { Text(label) }
+                                        )
+                                    }
+                                }
+                            }
+
                             HorizontalDivider()
+
+                            SettingsCategoryHeader(stringResource(R.string.settings_cat_other))
 
                             // 區塊 5：權限與重置管理
                             OutlinedButton(
@@ -1912,6 +2067,8 @@ fun PhotoAlbumApp(
                                     faceFocusEnabled = false
                                     faceDetectMode = FaceDetectMode.STANDARD
                                     savedLastIndex = 0
+                                    savedBrowseIndex = 0
+                                    restoreBrowseEnabled = false
                                     applyAppLanguage(context, "system")
                                     selectedLangTag = "system"
                                     AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
@@ -1923,8 +2080,6 @@ fun PhotoAlbumApp(
                                     color = MaterialTheme.colorScheme.error
                                 )
                             }
-
-                            HorizontalDivider()
 
                             // 區塊 6：APP 資訊
                             val versionName = BuildConfig.VERSION_NAME
@@ -1988,7 +2143,6 @@ fun PhotoAlbumApp(
                                     }
                                 }
                             }
-
 
                             Spacer(modifier = Modifier.height(24.dp))
                         }
