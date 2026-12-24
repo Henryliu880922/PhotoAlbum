@@ -24,7 +24,7 @@ import androidx.core.content.edit
  */
 object WhatsNew {
     /** whats_new_items 說明的是哪一版；和 App 版號不同時不顯示，避免新版出現舊內容。 */
-    const val NOTES_VERSION = "1.2.5"
+    const val NOTES_VERSION = "1.2.6"
 
     /** 看過更新內容的版本。刻意不列入設定備份，換裝置後各自記錄。 */
     const val KEY_SEEN_VERSION = "whats_new_seen_version"

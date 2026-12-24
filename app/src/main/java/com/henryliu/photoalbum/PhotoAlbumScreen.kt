@@ -1351,7 +1351,7 @@ fun PhotoAlbumApp(
                     // 設定分兩層：先列出 6 個類別，點進類別才顯示該類的詳細設定
                     var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
                     val settingsScroll = remember(settingsCategory) { ScrollState(0) }
-                    ModalBottomSheet(
+                    SettingsBottomSheet(
                         onDismissRequest = { showSettings = false }
                     ) {
                         // 在類別內按返回鍵先回到類別列表，而不是直接關閉設定

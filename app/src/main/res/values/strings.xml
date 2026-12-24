@@ -220,6 +220,7 @@
     <string name="whats_new_title">What\'s New in v%1$s</string>
     <string name="whats_new_confirm">Got It</string>
     <string-array name="whats_new_items">
+        <item>Fixed: on some phones, Album Settings stopped responding to taps after swiping up.</item>
         <item>Back up and restore settings: save your favorites, hidden folders, playlist and settings to one file, then import it on a new phone or after reinstalling. Find it in Album Settings under Other.</item>
         <item>Adjust brightness to room light: the full-screen viewer and slideshow dim as the room gets darker. Off by default. Turn it on in Album Settings under Photo Frame Mode. Requires a light sensor.</item>
     </string-array>

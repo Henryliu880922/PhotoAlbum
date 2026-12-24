@@ -220,6 +220,7 @@
     <string name="whats_new_title">v%1$s 更新內容</string>
     <string name="whats_new_confirm">知道了</string>
     <string-array name="whats_new_items">
+        <item>修正部分手機在相簿設定往上滑之後，整頁點不動的問題。</item>
         <item>備份與還原設定：把最愛、隱藏資料夾、播放清單和各項設定存成一個檔案，換手機或重裝後可以匯入。在相簿設定的「其他」。</item>
         <item>依環境光調整亮度：房間變暗時，全螢幕檢視與輪播跟著變暗。預設關閉，在相簿設定的「相框模式」開啟，裝置需有光線感測器。</item>
     </string-array>

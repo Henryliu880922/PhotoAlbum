@@ -5,6 +5,15 @@ PROJECT_DIR="/Users/liubinghong/AndroidStudioProjects/PhotoAlbum"
 BACKUP_DIR="/Users/liubinghong/Desktop/PhotoAlbum_KeyStore_Backup/Play"
 TOOLS_DIR="$HOME/.local/share/android-tools"
 BUNDLETOOL_ALL="$TOOLS_DIR/bundletool-all-1.18.3.jar"
+
+# bundletool 1.18.3（目前官方最新版）內含的 protobuf 仍使用 sun.misc.Unsafe，新版 Java 每次執行都會警告。
+# 這個 Java 選項只允許該用法，其他警告與錯誤照常顯示；舊版 Java 不認得這個選項時就不加。
+# 等 bundletool 官方更新後即可移除。
+BUNDLETOOL=(java)
+if java --sun-misc-unsafe-memory-access=allow -version >/dev/null 2>&1; then
+  BUNDLETOOL+=(--sun-misc-unsafe-memory-access=allow)
+fi
+BUNDLETOOL+=(-jar "$BUNDLETOOL_ALL")
 cd "$PROJECT_DIR"
 
 # 版號統一記在專案根目錄的 version.toml（README 標章也讀這裡）
@@ -95,8 +104,8 @@ for sym_file in "$WORK_DIR"/syms/*/*.sym; do
   META_ARGS+=(--metadata-file="com.android.tools.build.debugsymbols/${abi}/${fname}:${sym_file}")
 done
 
-java -jar "$BUNDLETOOL_ALL" dump config --bundle="$RAW_AAB" > "$WORK_DIR/BundleConfig.json"
-BUILD_CMD=(java -jar "$BUNDLETOOL_ALL" build-bundle --modules="$WORK_DIR/base.zip" --output="$WORK_DIR/unsigned.aab" --config="$WORK_DIR/BundleConfig.json")
+"${BUNDLETOOL[@]}" dump config --bundle="$RAW_AAB" > "$WORK_DIR/BundleConfig.json"
+BUILD_CMD=("${BUNDLETOOL[@]}" build-bundle --modules="$WORK_DIR/base.zip" --output="$WORK_DIR/unsigned.aab" --config="$WORK_DIR/BundleConfig.json")
 BUILD_CMD+=("${META_ARGS[@]}")
 "${BUILD_CMD[@]}"
 
@@ -154,7 +163,7 @@ subprocess.run([
 PY
 
 echo "=== 3. 執行 bundletool validate、正式簽章與內嵌符號三重驗證 ==="
-java -jar "$BUNDLETOOL_ALL" validate --bundle="$FINAL_AAB" >/dev/null
+"${BUNDLETOOL[@]}" validate --bundle="$FINAL_AAB" >/dev/null
 echo "\033[1;32m✅ bundletool validate 結構與元資料驗證通過\033[0m"
 
 if ! jarsigner -verify "$FINAL_AAB" >/dev/null 2>&1; then

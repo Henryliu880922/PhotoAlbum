@@ -1,4 +1,4 @@
 # App 版號（app/build.gradle.kts、匯出腳本、README 的 Google Play 標章都讀這個檔）
 # 升版後請等 Play 發布完成再推送，標章才不會提早顯示新版號
-appVersionName = "1.2.5"
-appVersionCode = "25"
+appVersionName = "1.2.6"
+appVersionCode = "26"
