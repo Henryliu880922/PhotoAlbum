@@ -116,6 +116,8 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
     val effectIntensity = remember { EffectIntensity.fromKey(prefs.getString(EffectIntensity.PREF_KEY, null)) }
     val season = remember(today) { Season.on(today) }
 
+    val ambientBrightnessEnabled = remember { prefs.getBoolean(AmbientBrightness.PREF_KEY, false) }
+
     val isNightSleepActive = rememberIsNightSleepActive(
         enabled = nightSleepEnabled,
         startHour = nightSleepStartHour,
@@ -222,7 +224,8 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
                     effectiveThemeMode = themeMode,
                     season = season
                 ),
-                effectIntensity = effectIntensity
+                effectIntensity = effectIntensity,
+                ambientBrightnessEnabled = ambientBrightnessEnabled
             )
         }
     }

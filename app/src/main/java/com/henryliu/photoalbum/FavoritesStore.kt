@@ -4,7 +4,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 
 object FavoritesStore {
-    private const val KEY_FAVORITE_URIS = "favorite_photo_uris"
+    internal const val KEY_FAVORITE_URIS = "favorite_photo_uris"
 
     fun load(prefs: SharedPreferences): Set<String> =
         prefs.getStringSet(KEY_FAVORITE_URIS, emptySet())?.toSet() ?: emptySet()

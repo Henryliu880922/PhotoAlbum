@@ -241,16 +241,19 @@ object MediaRepository {
     }
 
     /** 讀取 EXIF 原始拍攝時間（以裝置時區解讀，EXIF 通常不含時區）。 */
-    private fun readExifTakenMillis(context: Context, uri: Uri): Long? {
+    private fun readExifTakenMillis(context: Context, uri: Uri): Long? =
+        parseExifDateTime(readExifTakenText(context, uri), java.time.ZoneId.systemDefault())
+
+    /** 讀取 EXIF 拍攝時間的原始文字「yyyy:MM:dd HH:mm:ss」；沒有 EXIF 或讀取失敗時回傳 null。 */
+    internal fun readExifTakenText(context: Context, uri: Uri): String? {
         return try {
             context.contentResolver.openInputStream(uri)?.use { stream ->
                 val exif = ExifInterface(stream)
-                parseExifDateTime(
-                    exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
-                        ?: exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED)
-                        ?: exif.getAttribute(ExifInterface.TAG_DATETIME),
-                    java.time.ZoneId.systemDefault()
-                )
+                (exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
+                    ?: exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED)
+                    ?: exif.getAttribute(ExifInterface.TAG_DATETIME))
+                    ?.trim()
+                    ?.takeIf { it.firstOrNull()?.isDigit() == true && !it.startsWith("0000") }
             }
         } catch (_: Exception) {
             null

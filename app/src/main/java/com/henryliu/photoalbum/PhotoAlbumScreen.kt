@@ -357,7 +357,25 @@ fun PhotoAlbumApp(
         mutableStateOf(initialTag)
     }
 
-    key(selectedLangTag) {
+    // 還原備份後加 1，讓底下所有設定重新從儲存的值讀取
+    var settingsGeneration by remember { mutableIntStateOf(0) }
+    val backupController = rememberSettingsBackupController(
+        languageTag = selectedLangTag,
+        onRestored = {
+            val restoredTag = prefs.getString(SettingsBackup.KEY_APP_LANGUAGE, "system") ?: "system"
+            if (restoredTag != selectedLangTag) {
+                applyAppLanguage(context, restoredTag)
+                selectedLangTag = restoredTag
+                AppCompatDelegate.setApplicationLocales(
+                    if (restoredTag == "system") LocaleListCompat.getEmptyLocaleList()
+                    else LocaleListCompat.forLanguageTags(restoredTag)
+                )
+            }
+            settingsGeneration++
+        }
+    )
+
+    key(selectedLangTag, settingsGeneration) {
         // --- 讀取已儲存的設定值與上次播放位置 ---
         val configuration = androidx.compose.ui.platform.LocalConfiguration.current
         val isLandscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -492,6 +510,9 @@ fun PhotoAlbumApp(
             mutableStateOf(SlideTransition.fromKey(prefs.getString(SlideTransition.PREF_KEY, null)))
         }
         var autoStartOnCharge by remember { mutableStateOf(prefs.getBoolean("auto_start_on_charge", false)) }
+        var ambientBrightnessEnabled by remember {
+            mutableStateOf(prefs.getBoolean(AmbientBrightness.PREF_KEY, false))
+        }
         var nightSleepEnabled by remember { mutableStateOf(prefs.getBoolean("night_sleep_enabled", false)) }
         var nightSleepStartHour by remember { mutableIntStateOf(prefs.getInt("night_sleep_start_hour", 23)) }
         var nightSleepStartMinute by remember { mutableIntStateOf(prefs.getInt("night_sleep_start_minute", 0)) }
@@ -521,6 +542,7 @@ fun PhotoAlbumApp(
         var showWelcomeGuide by remember {
             mutableStateOf(!prefs.getBoolean("has_seen_welcome_guide", false))
         }
+        var showWhatsNew by remember { mutableStateOf(WhatsNew.shouldShow(prefs)) }
         // 播放位置（按播放鍵輪播）與瀏覽位置（點縮圖檢視）分開記憶，互不覆蓋
         var savedLastIndex by remember { mutableIntStateOf(prefs.getInt(ViewerPositionStore.KEY_PLAY_INDEX, 0)) }
         var savedBrowseIndex by remember { mutableIntStateOf(prefs.getInt(ViewerPositionStore.KEY_BROWSE_INDEX, 0)) }
@@ -1769,6 +1791,14 @@ fun PhotoAlbumApp(
                                     )
                                 }
 
+                                AmbientBrightnessSetting(
+                                    enabled = ambientBrightnessEnabled,
+                                    onEnabledChange = {
+                                        ambientBrightnessEnabled = it
+                                        saveBoolean(AmbientBrightness.PREF_KEY, it)
+                                    }
+                                )
+
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -2040,6 +2070,8 @@ fun PhotoAlbumApp(
                             }
 
                             if (settingsCategory == SettingsCategory.OTHER) {
+                                SettingsBackupSection(backupController)
+
                                 // 區塊 5：權限與重置管理
                                 OutlinedButton(
                                     onClick = {
@@ -2080,6 +2112,7 @@ fun PhotoAlbumApp(
                                         showPhotoInfo = true
                                         slideTransition = SlideTransition.FADE
                                         autoStartOnCharge = false
+                                        ambientBrightnessEnabled = false
                                         nightSleepEnabled = false
                                         nightSleepStartHour = 23
                                         nightSleepStartMinute = 0
@@ -2209,6 +2242,18 @@ fun PhotoAlbumApp(
                     )
                 }
 
+                SettingsBackupDialogs(backupController)
+
+                // 更新後第一次開啟：顯示這一版的更新內容。輪播或檢視照片時先不顯示，回到相簿才出現
+                if (showWhatsNew && !showWelcomeGuide && viewerIndex == null && externalImageUri == null) {
+                    WhatsNewDialog(
+                        onDismiss = {
+                            showWhatsNew = false
+                            WhatsNew.markSeen(prefs)
+                        }
+                    )
+                }
+
                 // 首次開啟使用說明導覽對話框
                 if (showWelcomeGuide) {
                     AlertDialog(
@@ -2287,6 +2332,7 @@ fun PhotoAlbumApp(
                                 season = season
                             ),
                             effectIntensity = effectIntensity,
+                            ambientBrightnessEnabled = ambientBrightnessEnabled,
                             onZoomStateChanged = { zoomed ->
                                 if (zoomed) {
                                     if (isSlideshowRunning) {

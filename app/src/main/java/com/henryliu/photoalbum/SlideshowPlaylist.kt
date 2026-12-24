@@ -112,11 +112,15 @@ fun <T> filterPlaylistItems(
 
 object SlideshowPlaylistStore {
     private const val KEY_SOURCE = "playlist_source"
-    private const val KEY_FOLDERS = "playlist_folders"
+    internal const val KEY_FOLDERS = "playlist_folders"
     private const val KEY_DATE_RANGE = "playlist_date_range"
     private const val KEY_CUSTOM_START = "playlist_custom_start_day"
     private const val KEY_CUSTOM_END = "playlist_custom_end_day"
     const val KEY_LAST_INDEX = "playlist_last_index"
+
+    /** 備份與還原用的 key，依型別分組。 */
+    internal val BACKUP_INT_KEYS = listOf(KEY_SOURCE, KEY_DATE_RANGE)
+    internal val BACKUP_DAY_KEYS = listOf(KEY_CUSTOM_START, KEY_CUSTOM_END)
 
     fun load(prefs: SharedPreferences): SlideshowPlaylistConfig = SlideshowPlaylistConfig(
         source = PlaylistSource.fromId(prefs.getInt(KEY_SOURCE, 0)),

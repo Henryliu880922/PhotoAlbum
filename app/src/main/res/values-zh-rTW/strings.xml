@@ -23,9 +23,9 @@
     <string name="settings_cat_source_summary">資料夾來源、隱藏資料夾</string>
     <string name="settings_cat_display_summary">網格欄數、照片排序、瀏覽位置</string>
     <string name="settings_cat_slideshow_summary">切換間隔、隨機洗牌、播放清單、照片資訊</string>
-    <string name="settings_cat_frame_summary">螢幕恆亮、充電自動輪播、夜間定時休眠</string>
+    <string name="settings_cat_frame_summary">螢幕恆亮、充電自動輪播、環境光亮度、夜間定時休眠</string>
     <string name="settings_cat_appearance_summary">介面主題、應用程式語言</string>
-    <string name="settings_cat_other_summary">使用說明、權限、恢復預設值、關於</string>
+    <string name="settings_cat_other_summary">備份與還原、使用說明、權限、恢復預設值、關於</string>
     <string name="cd_settings_back">返回</string>
     <string name="auto_saved">自動儲存</string>
     <string name="section_folder_source">資料夾來源（包含子資料夾）</string>
@@ -187,5 +187,40 @@
     <string name="cd_favorites_filter">篩選最愛</string>
     <string name="cd_toggle_favorite">切換最愛</string>
     <string name="slideshow_shuffle_label">隨機洗牌播放</string>
-</resources>
 
+    <!-- Ambient brightness, backup and restore -->
+    <string name="ambient_brightness_title">依環境光調整亮度</string>
+    <string name="ambient_brightness_desc">全螢幕檢視與輪播時，房間變暗畫面就跟著變暗，不會比系統設定的亮度更亮，螢幕保護程式也適用。夜間休眠時段仍以夜間休眠為準。</string>
+    <string name="ambient_brightness_no_sensor">這台裝置沒有光線感測器，無法使用</string>
+    <string name="ambient_brightness_system_auto">系統的「自動調整亮度」已開啟，目前由系統調整。想改由電子相簿調整，請先關閉系統的自動調整亮度。</string>
+    <string name="backup_title">備份與還原設定</string>
+    <string name="backup_desc">把最愛、隱藏資料夾、播放清單和各項設定存成一個檔案，換手機或重裝後可以匯入。檔案只包含照片的檔名、資料夾、大小與拍攝時間，不包含照片本身。</string>
+    <string name="backup_export_btn">匯出備份</string>
+    <string name="backup_import_btn">從備份還原</string>
+    <string name="backup_working">處理中…</string>
+    <string name="backup_confirm_title">還原這份備份？</string>
+    <string name="backup_confirm_body">目前的設定會換成備份檔的內容。備份裡有 %1$d 張最愛，會加入現有的最愛，不會刪除原本標記的照片。\n\n換新裝置時，請先把照片複製過來再還原。</string>
+    <string name="backup_confirm_btn">還原</string>
+    <string name="backup_exported_title">備份完成</string>
+    <string name="backup_exported_body">已儲存各項設定與 %1$d 張最愛。</string>
+    <string name="backup_exported_missing">另有 %1$d 張最愛找不到照片，沒有寫入備份。</string>
+    <string name="backup_restored_title">還原完成</string>
+    <string name="backup_restored_body">設定已還原，最愛找到 %1$d 張，備份共 %2$d 張。</string>
+    <string name="backup_restored_unmatched">有 %1$d 張在這台裝置上找不到。照片複製過來後，可以用同一份備份再還原一次。</string>
+    <string name="backup_error_title">無法完成</string>
+    <string name="backup_export_failed">備份檔儲存失敗，請換個位置再試一次。</string>
+    <string name="backup_read_failed">讀不到這個檔案，請再選一次。</string>
+    <string name="backup_restore_failed">還原失敗，請再試一次。</string>
+    <string name="backup_invalid_file">這不是電子相簿的備份檔，或檔案已損毀。設定沒有變更。</string>
+    <string name="backup_too_new">這份備份來自較新版本的電子相簿，請先更新 App 再還原。設定沒有變更。</string>
+    <string name="backup_no_file_picker">這台裝置沒有可用的檔案選擇器。</string>
+    <string name="backup_ok">確定</string>
+
+    <!-- What's new: update together with WhatsNew.NOTES_VERSION on every release -->
+    <string name="whats_new_title">v%1$s 更新內容</string>
+    <string name="whats_new_confirm">知道了</string>
+    <string-array name="whats_new_items">
+        <item>備份與還原設定：把最愛、隱藏資料夾、播放清單和各項設定存成一個檔案，換手機或重裝後可以匯入。在相簿設定的「其他」。</item>
+        <item>依環境光調整亮度：房間變暗時，全螢幕檢視與輪播跟著變暗。預設關閉，在相簿設定的「相框模式」開啟，裝置需有光線感測器。</item>
+    </string-array>
+</resources>

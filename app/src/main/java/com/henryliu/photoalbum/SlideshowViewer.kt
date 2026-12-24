@@ -42,6 +42,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import android.app.Activity
+import android.service.dreams.DreamService
+import android.view.Window
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -169,6 +171,13 @@ fun rememberIsNightSleepActive(
     return isSleeping
 }
 
+private fun Window.setScreenBrightness(value: Float) {
+    val lp = attributes
+    if (lp.screenBrightness == value) return
+    lp.screenBrightness = value
+    attributes = lp
+}
+
 @Composable
 fun SlideshowViewer(
     photoUris: List<Uri>,
@@ -186,7 +195,8 @@ fun SlideshowViewer(
     onToggleFavorite: (() -> Unit)? = null,
     transition: SlideTransition = SlideTransition.FADE,
     festivalEffect: FestivalEffect? = null,
-    effectIntensity: EffectIntensity = EffectIntensity.MEDIUM
+    effectIntensity: EffectIntensity = EffectIntensity.MEDIUM,
+    ambientBrightnessEnabled: Boolean = false
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -212,20 +222,21 @@ fun SlideshowViewer(
     val effectiveNightSleep = isNightSleepActive && !isTempAwake
 
     val view = LocalView.current
-    DisposableEffect(view, effectiveNightSleep) {
-        val window = (view.context as? Activity)?.window
-        if (window != null) {
-            val lp = window.attributes
-            lp.screenBrightness = if (effectiveNightSleep) 0.01f else -1.0f
-            window.attributes = lp
-        }
-        onDispose {
-            if (window != null) {
-                val lp = window.attributes
-                lp.screenBrightness = -1.0f
-                window.attributes = lp
-            }
-        }
+    val ambientLevel = rememberAmbientLevel(ambientBrightnessEnabled)
+    // 螢幕保護程式的視窗只在開啟「依環境光調整亮度」時才控制，關閉時維持原本行為
+    val brightnessWindow = remember(view, ambientBrightnessEnabled) {
+        (view.context as? Activity)?.window
+            ?: (view.context as? DreamService)?.window?.takeIf { ambientBrightnessEnabled }
+    }
+    val windowBrightness = AmbientBrightness.resolveWindowBrightness(
+        isNightSleeping = effectiveNightSleep,
+        ambientBrightness = ambientLevel.windowBrightness
+    )
+    LaunchedEffect(brightnessWindow, windowBrightness) {
+        brightnessWindow?.setScreenBrightness(windowBrightness)
+    }
+    DisposableEffect(brightnessWindow) {
+        onDispose { brightnessWindow?.setScreenBrightness(AmbientBrightness.FOLLOW_SYSTEM) }
     }
 
     DisposableEffect(view) {
@@ -333,7 +344,7 @@ fun SlideshowViewer(
         label = "OledPixelShiftY"
     )
     val overlayDimAlpha by animateFloatAsState(
-        targetValue = if (isSlideshowRunning && idleTickCount >= 4) 0.45f else 1.0f,
+        targetValue = if (isSlideshowRunning && idleTickCount >= 4) AmbientBrightness.idleOverlayAlpha(ambientLevel.ratio) else 1.0f,
         animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
         label = "OledOverlayDimAlpha"
     )
