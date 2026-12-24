@@ -43,6 +43,11 @@ fun ThemeStoreScreen(
     onFestivalAutoChange: (Boolean) -> Unit,
     festivalEffectEnabled: Boolean,
     onFestivalEffectChange: (Boolean) -> Unit,
+    season: Season,
+    seasonEffectEnabled: Boolean,
+    onSeasonEffectChange: (Boolean) -> Unit,
+    effectIntensity: EffectIntensity,
+    onEffectIntensityChange: (EffectIntensity) -> Unit,
     onDismiss: () -> Unit
 ) {
     BackHandler { onDismiss() }
@@ -356,7 +361,46 @@ fun ThemeStoreScreen(
                     }
                 }
 
-                // 5. 節慶動態效果（輪播時疊加飄雪等動畫）
+                // 5. 節慶動態效果（輪播時疊加飄雪、煙火等動畫）
+                val effectiveThemeMode =
+                    activeFestivalThemeId.takeIf { festivalAutoEnabled } ?: currentThemeMode
+                val hasFestivalEffect =
+                    FestivalEffect.forTheme(festivalEffectEnabled, effectiveThemeMode) != null
+                EffectSwitchCard(
+                    title = stringResource(R.string.festival_effect_title),
+                    description = stringResource(R.string.festival_effect_desc),
+                    // 開了卻沒套用節慶主題時說明原因，避免以為壞掉
+                    status = if (festivalEffectEnabled && !hasFestivalEffect) {
+                        stringResource(R.string.festival_effect_inactive)
+                    } else null,
+                    checked = festivalEffectEnabled,
+                    onCheckedChange = onFestivalEffectChange
+                )
+
+                // 6. 四季動態效果（不需要節慶主題）
+                EffectSwitchCard(
+                    title = stringResource(R.string.season_effect_title),
+                    description = stringResource(R.string.season_effect_desc),
+                    status = when {
+                        !seasonEffectEnabled -> null
+                        hasFestivalEffect -> stringResource(R.string.season_effect_overridden)
+                        else -> stringResource(
+                            R.string.season_effect_active,
+                            stringResource(
+                                when (season) {
+                                    Season.SPRING -> R.string.season_spring
+                                    Season.SUMMER -> R.string.season_summer
+                                    Season.AUTUMN -> R.string.season_autumn
+                                    Season.WINTER -> R.string.season_winter
+                                }
+                            )
+                        )
+                    },
+                    checked = seasonEffectEnabled,
+                    onCheckedChange = onSeasonEffectChange
+                )
+
+                // 7. 動態效果強度（節慶與四季共用）
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -364,45 +408,86 @@ fun ThemeStoreScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.festival_effect_title),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                text = stringResource(R.string.festival_effect_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            // 開了卻沒套用節慶主題時說明原因，避免以為壞掉
-                            val effectiveThemeMode =
-                                activeFestivalThemeId.takeIf { festivalAutoEnabled } ?: currentThemeMode
-                            if (festivalEffectEnabled &&
-                                FestivalEffect.forTheme(true, effectiveThemeMode) == null
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.festival_effect_inactive),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
+                        Text(
+                            text = stringResource(R.string.effect_intensity_title),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = stringResource(R.string.effect_intensity_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EffectIntensity.entries.forEach { intensity ->
+                                FilterChip(
+                                    selected = intensity == effectIntensity,
+                                    onClick = { onEffectIntensityChange(intensity) },
+                                    enabled = festivalEffectEnabled || seasonEffectEnabled,
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                when (intensity) {
+                                                    EffectIntensity.LOW -> R.string.effect_intensity_low
+                                                    EffectIntensity.MEDIUM -> R.string.effect_intensity_medium
+                                                    EffectIntensity.HIGH -> R.string.effect_intensity_high
+                                                }
+                                            )
+                                        )
+                                    }
                                 )
                             }
                         }
-                        Switch(
-                            checked = festivalEffectEnabled,
-                            onCheckedChange = onFestivalEffectChange
-                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EffectSwitchCard(
+    title: String,
+    description: String,
+    status: String?,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(text = title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (status != null) {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
 }

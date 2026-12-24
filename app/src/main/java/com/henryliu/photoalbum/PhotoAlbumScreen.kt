@@ -508,7 +508,12 @@ fun PhotoAlbumApp(
         var themeMode by remember { mutableIntStateOf(prefs.getInt("theme_mode", 0)) }
         var festivalAutoEnabled by remember { mutableStateOf(prefs.getBoolean("festival_auto_theme", false)) }
         var festivalEffectEnabled by remember { mutableStateOf(prefs.getBoolean(FestivalEffect.PREF_KEY, false)) }
+        var seasonEffectEnabled by remember { mutableStateOf(prefs.getBoolean(Season.PREF_KEY, false)) }
+        var effectIntensity by remember {
+            mutableStateOf(EffectIntensity.fromKey(prefs.getString(EffectIntensity.PREF_KEY, null)))
+        }
         val today by rememberToday()
+        val season = remember(today) { Season.on(today) }
         // 實際套用的主題：開啟節慶自動切換且今天是節慶時改用節慶主題，否則維持使用者選的主題
         val effectiveThemeMode = remember(themeMode, festivalAutoEnabled, today) {
             FestivalCalendar.resolveThemeMode(themeMode, festivalAutoEnabled, today)
@@ -2084,6 +2089,8 @@ fun PhotoAlbumApp(
                                         themeMode = 0
                                         festivalAutoEnabled = false
                                         festivalEffectEnabled = false
+                                        seasonEffectEnabled = false
+                                        effectIntensity = EffectIntensity.MEDIUM
                                         savedLastIndex = 0
                                         savedBrowseIndex = 0
                                         restoreBrowseEnabled = false
@@ -2187,6 +2194,17 @@ fun PhotoAlbumApp(
                             festivalEffectEnabled = enabled
                             saveBoolean(FestivalEffect.PREF_KEY, enabled)
                         },
+                        season = season,
+                        seasonEffectEnabled = seasonEffectEnabled,
+                        onSeasonEffectChange = { enabled ->
+                            seasonEffectEnabled = enabled
+                            saveBoolean(Season.PREF_KEY, enabled)
+                        },
+                        effectIntensity = effectIntensity,
+                        onEffectIntensityChange = { intensity ->
+                            effectIntensity = intensity
+                            saveString(EffectIntensity.PREF_KEY, intensity.key)
+                        },
                         onDismiss = { showThemeStore = false }
                     )
                 }
@@ -2262,7 +2280,13 @@ fun PhotoAlbumApp(
                             showNightSleepClock = nightSleepShowClock,
                             showPhotoInfo = showPhotoInfo,
                             transition = slideTransition,
-                            festivalEffect = FestivalEffect.forTheme(festivalEffectEnabled, effectiveThemeMode),
+                            festivalEffect = FestivalEffect.resolve(
+                                festivalEnabled = festivalEffectEnabled,
+                                seasonEnabled = seasonEffectEnabled,
+                                effectiveThemeMode = effectiveThemeMode,
+                                season = season
+                            ),
+                            effectIntensity = effectIntensity,
                             onZoomStateChanged = { zoomed ->
                                 if (zoomed) {
                                     if (isSlideshowRunning) {

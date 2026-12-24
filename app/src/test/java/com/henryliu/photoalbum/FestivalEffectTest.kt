@@ -16,6 +16,7 @@ class FestivalEffectTest {
         assertEquals(FestivalEffect.PETALS, FestivalEffect.forTheme(true, Festival.LUNAR_NEW_YEAR.themeId))
         assertEquals(FestivalEffect.LANTERNS, FestivalEffect.forTheme(true, Festival.MID_AUTUMN.themeId))
         assertEquals(FestivalEffect.BATS, FestivalEffect.forTheme(true, Festival.HALLOWEEN.themeId))
+        assertEquals(FestivalEffect.FIREWORKS, FestivalEffect.forTheme(true, Festival.NEW_YEAR.themeId))
         // 開關關閉時，任何主題都沒有效果
         ALL_ALBUM_THEMES.forEach { assertNull(FestivalEffect.forTheme(false, it.id)) }
         // 一般主題即使開關開啟也沒有效果
@@ -26,8 +27,9 @@ class FestivalEffectTest {
 
     @Test
     fun everyFestivalHasExactlyOneEffect() {
-        assertEquals(Festival.entries.toSet(), FestivalEffect.entries.map { it.festival }.toSet())
-        assertEquals(Festival.entries.size, FestivalEffect.entries.size)
+        val festivals = FestivalEffect.entries.mapNotNull { it.festival }
+        assertEquals(Festival.entries.toSet(), festivals.toSet())
+        assertEquals(Festival.entries.size, festivals.size)
     }
 
     @Test
@@ -53,6 +55,7 @@ class FestivalEffectTest {
                     val p = festivalParticleAt(effect, step % 40, start + step * 0.37)
                     assertTrue(p.travel in 0f..1f)
                     assertTrue(p.lateral in 0f..1f)
+                    assertTrue(p.heightRatio in 0f..1f)
                     assertTrue(p.alpha in 0f..1f)
                     assertTrue(p.flutter in -1f..1f)
                     assertTrue(p.sizeDp > 0f)

@@ -33,7 +33,18 @@ class FestivalCalendarTest {
         assertEquals(Festival.CHRISTMAS, festival(2026, 12, 1))
         assertEquals(Festival.CHRISTMAS, festival(2026, 12, 25))
         assertEquals(Festival.CHRISTMAS, festival(2026, 12, 26))
-        assertNull(festival(2026, 12, 27))
+        assertEquals(Festival.NEW_YEAR, festival(2026, 12, 27))
+    }
+
+    @Test
+    fun newYear_coversDecember27ToJanuary3AcrossYears() {
+        for (year in listOf(2026, 2030)) {
+            assertEquals(Festival.NEW_YEAR, festival(year, 12, 27))
+            assertEquals(Festival.NEW_YEAR, festival(year, 12, 31))
+            assertEquals(Festival.NEW_YEAR, festival(year + 1, 1, 1))
+            assertEquals(Festival.NEW_YEAR, festival(year + 1, 1, 3))
+            assertNull(festival(year + 1, 1, 4))
+        }
     }
 
     @Test

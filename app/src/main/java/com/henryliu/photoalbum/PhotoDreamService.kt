@@ -112,6 +112,9 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
     }
 
     val festivalEffectEnabled = remember { prefs.getBoolean(FestivalEffect.PREF_KEY, false) }
+    val seasonEffectEnabled = remember { prefs.getBoolean(Season.PREF_KEY, false) }
+    val effectIntensity = remember { EffectIntensity.fromKey(prefs.getString(EffectIntensity.PREF_KEY, null)) }
+    val season = remember(today) { Season.on(today) }
 
     val isNightSleepActive = rememberIsNightSleepActive(
         enabled = nightSleepEnabled,
@@ -213,7 +216,13 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
                 showNightSleepClock = nightSleepShowClock,
                 showPhotoInfo = showPhotoInfo,
                 transition = slideTransition,
-                festivalEffect = FestivalEffect.forTheme(festivalEffectEnabled, themeMode)
+                festivalEffect = FestivalEffect.resolve(
+                    festivalEnabled = festivalEffectEnabled,
+                    seasonEnabled = seasonEffectEnabled,
+                    effectiveThemeMode = themeMode,
+                    season = season
+                ),
+                effectIntensity = effectIntensity
             )
         }
     }

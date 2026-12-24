@@ -15,7 +15,8 @@ enum class Festival(val themeId: Int) {
     CHRISTMAS(7),
     LUNAR_NEW_YEAR(8),
     MID_AUTUMN(9),
-    HALLOWEEN(10)
+    HALLOWEEN(10),
+    NEW_YEAR(11)
 }
 
 /** 農曆日期：month 為 1～12（正月 = 1），isLeapMonth 表示閏月。 */
@@ -48,6 +49,10 @@ object FestivalCalendar {
     private fun isHalloweenSeason(date: LocalDate): Boolean =
         date.monthValue == 10 && date.dayOfMonth in 24..31
 
+    /** 跨年：12/27～1/3（接在聖誕節之後；農曆新年最早 1/13 才開始，不會重疊） */
+    private fun isNewYearSeason(date: LocalDate): Boolean =
+        (date.monthValue == 12 && date.dayOfMonth >= 27) || (date.monthValue == 1 && date.dayOfMonth <= 3)
+
     /** 農曆新年：除夕前 7 天～元宵節（正月十五） */
     private fun isLunarNewYearSeason(date: LocalDate, lunar: LunarDateConverter): Boolean {
         val today = lunar.toLunar(date)
@@ -67,6 +72,7 @@ object FestivalCalendar {
 
     fun festivalOn(date: LocalDate, lunar: LunarDateConverter = IcuLunarDateConverter): Festival? = when {
         isChristmasSeason(date) -> Festival.CHRISTMAS
+        isNewYearSeason(date) -> Festival.NEW_YEAR
         isHalloweenSeason(date) -> Festival.HALLOWEEN
         isLunarNewYearSeason(date, lunar) -> Festival.LUNAR_NEW_YEAR
         isMidAutumnSeason(date, lunar) -> Festival.MID_AUTUMN
