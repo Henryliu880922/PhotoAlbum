@@ -88,7 +88,9 @@ class SlideshowAutoStopTest {
         settle()
     }
 
+    /** 先讓畫面收到剛改變的狀態（例如電量）再推進時鐘，否則時鐘可能先跑完，畫面還沒更新。 */
     private fun settle() {
+        rule.waitForIdle()
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
     }

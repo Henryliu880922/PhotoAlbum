@@ -20,7 +20,7 @@ import androidx.core.content.edit
  * 更新後第一次開啟 App 時顯示這一版的更新內容，每個版本只顯示一次。
  *
  * 出新版時要改兩個地方：[NOTES_VERSION]，以及中英文 strings.xml 的 whats_new_items。
- * 忘記改的話 WhatsNewTest 會失敗，匯出 AAB 的腳本也會跟著停下來。
+ * 忘記改 [NOTES_VERSION] 的話新版不會顯示更新內容，SettingsSheetTest 會失敗，匯出 AAB 的腳本也會跟著停下來。
  */
 object WhatsNew {
     /** whats_new_items 說明的是哪一版；和 App 版號不同時不顯示，避免新版出現舊內容。 */
