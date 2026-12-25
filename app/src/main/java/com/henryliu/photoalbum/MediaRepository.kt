@@ -167,6 +167,46 @@ object MediaRepository {
     }
 
     /**
+     * 取得首頁格線排序所用的時間（epoch 毫秒），key 為 Uri 字串。
+     * 必須和排序依據一致：直接掃描的 file:// 照片用檔案修改時間，MediaStore 照片用 DATE_ADDED。
+     */
+    fun loadSortDates(context: Context, uris: List<Uri>): Map<String, Long> {
+        val result = HashMap<String, Long>(uris.size)
+        uris.forEach { uri ->
+            if (uri.scheme == "file") {
+                uri.path?.let { result[uri.toString()] = File(it).lastModified() }
+            }
+        }
+        if (uris.none { it.scheme == "content" }) return result
+
+        val addedById = HashMap<Long, Long>()
+        try {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val addedCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)
+                while (cursor.moveToNext()) {
+                    addedById[cursor.getLong(idCol)] = cursor.getLong(addedCol) * 1000L
+                }
+            }
+        } catch (_: Exception) {
+            // 查詢失敗時只是不顯示年月，仍可快速捲動
+        }
+        uris.forEach { uri ->
+            if (uri.scheme == "content") {
+                val id = uri.lastPathSegment?.toLongOrNull()
+                addedById[id]?.let { result[uri.toString()] = it }
+            }
+        }
+        return result
+    }
+
+    /**
      * 取得照片日期（epoch 毫秒），key 為 Uri 字串。依序採用：
      * 1. MediaStore 的拍攝時間 DATE_TAKEN
      * 2. 照片 EXIF 的拍攝時間（下載或複製進來的照片常沒有 DATE_TAKEN）

@@ -68,11 +68,11 @@ class WhatsNewTest {
 
     @Test
     @Config(qualifiers = "en")
-    fun englishNotesExist() = assertNotes("Room")
+    fun englishNotesExist() = assertNotes("month")
 
     @Test
     @Config(qualifiers = "zh-rTW")
-    fun chineseNotesExist() = assertNotes("環境光")
+    fun chineseNotesExist() = assertNotes("月份")
 
     private fun assertNotes(keyword: String) {
         val items = app.resources.getStringArray(R.array.whats_new_items)

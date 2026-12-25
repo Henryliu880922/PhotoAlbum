@@ -55,9 +55,13 @@ fun gridCellSizePx(availableWidthPx: Float, columns: Int, spacingPx: Float): Flo
 /**
  * 計算切換欄數後的捲動位置，讓手指下那張照片在新版面中仍停在手指位置。
  *
- * @param anchorItemIndex 手指下那張照片的索引
+ * @param anchorItemIndex 手指下那張照片在相簿中的索引（不含月份標題）
  * @param anchorFractionY 手指落在那張照片內的垂直比例（0 = 頂端，1 = 底端）
  * @param fingerYInContentPx 手指在格線內容區（扣除上方內距後）的 Y 座標
+ * @param totalItems 照片張數
+ * @param sections 新版面依月份分組時的各組；沒有分組時是空的
+ * @param headerPx 月份標題的高度
+ * @return 格線的項目索引與位移；分組時項目索引包含月份標題
  */
 fun computeAnchoredGridScroll(
     anchorItemIndex: Int,
@@ -66,7 +70,9 @@ fun computeAnchoredGridScroll(
     availableWidthPx: Float,
     spacingPx: Float,
     nextColumns: Int,
-    totalItems: Int
+    totalItems: Int,
+    sections: List<MonthSection> = emptyList(),
+    headerPx: Float = 0f
 ): GridScrollTarget {
     if (totalItems <= 0 || availableWidthPx <= 0f) return GridScrollTarget(0, 0)
     val cols = clampGridColumns(nextColumns)
@@ -75,16 +81,14 @@ fun computeAnchoredGridScroll(
     val fingerY = if (fingerYInContentPx.isFinite()) fingerYInContentPx else 0f
 
     val cell = gridCellSizePx(availableWidthPx, cols, spacingPx)
-    val pitch = cell + spacingPx
-    val anchorRowTop = (anchor / cols) * pitch
+    val geometry = AlbumGridGeometry(
+        layout = AlbumGridLayout(totalItems, sections),
+        columns = cols,
+        rowPitchPx = cell + spacingPx,
+        headerPitchPx = headerPx + spacingPx
+    )
     val desiredTopOnScreen = fingerY - fraction * cell
-    val scrollPos = anchorRowTop - desiredTopOnScreen
-    if (scrollPos <= 0f) return GridScrollTarget(0, 0)
-
-    val firstRow = (scrollPos / pitch).toInt()
-    val offset = Math.round(scrollPos - firstRow * pitch)
-    val firstIndex = (firstRow * cols).coerceIn(0, totalItems - 1)
-    return GridScrollTarget(firstIndex, offset.coerceAtLeast(0))
+    return geometry.targetAt(geometry.topOfPhoto(anchor) - desiredTopOnScreen)
 }
 
 const val PREF_GRID_COLUMNS_PORTRAIT = "grid_columns_portrait"

@@ -21,9 +21,9 @@
     <string name="settings_cat_appearance">Appearance &amp; Language</string>
     <string name="settings_cat_other">Other</string>
     <string name="settings_cat_source_summary">Folders and hidden folders</string>
-    <string name="settings_cat_display_summary">Grid columns, sort order and browsing position</string>
+    <string name="settings_cat_display_summary">Grid columns, sort order, month groups and browsing position</string>
     <string name="settings_cat_slideshow_summary">Interval, shuffle, playlist and photo info</string>
-    <string name="settings_cat_frame_summary">Keep screen on, charging auto-start, room light and night sleep</string>
+    <string name="settings_cat_frame_summary">Keep screen on, charging auto-start, stop timer, low battery, room light and night sleep</string>
     <string name="settings_cat_appearance_summary">Theme and app language</string>
     <string name="settings_cat_other_summary">Backup, guide, permissions, reset and about</string>
     <string name="cd_settings_back">Back</string>
@@ -185,6 +185,9 @@
     <string name="system_screensaver_hint">Select PhotoAlbum as your system Screen Saver to auto-launch while charging</string>
 
     <string name="cd_favorites_filter">Favorites filter</string>
+    <string name="tooltip_favorites_only">Favorites only</string>
+    <string name="tooltip_show_all">Show all photos</string>
+    <string name="fast_scroll_month_pattern">MMM yyyy</string>
     <string name="cd_toggle_favorite">Toggle favorite</string>
     <string name="slideshow_shuffle_label">Shuffle slideshow</string>
 
@@ -216,12 +219,31 @@
     <string name="backup_no_file_picker">No file picker is available on this device.</string>
     <string name="backup_ok">OK</string>
 
+    <!-- Month groups, auto stop and sharing -->
+    <string name="group_by_month_title">Group Album by Month</string>
+    <string name="group_by_month_desc">Adds a heading such as Aug 2025 above each month\'s photos. Uses the same time as the sort order (when the photo was added or modified), which may differ from the capture date.</string>
+    <string name="month_unknown">Unknown date</string>
+    <string name="stop_timer_title">Stop Slideshow After</string>
+    <string name="stop_timer_off">Off</string>
+    <string name="stop_timer_minutes_format">%1$d min</string>
+    <string name="stop_timer_hours_format">%1$d hr</string>
+    <string name="stop_timer_desc">Counts from when the slideshow starts, then stops playing and lets the screen turn off by itself. Also applies to the screensaver</string>
+    <string name="stop_low_battery_title">Stop When Battery Is Low</string>
+    <string name="stop_low_battery_desc">Stops the slideshow and lets the screen turn off when the device is unplugged and below 20%. Also applies to the screensaver</string>
+    <string name="auto_stop_message_timer">Time is up. The slideshow has stopped.</string>
+    <string name="auto_stop_message_low_battery">Battery is below 20%. The slideshow has stopped. Plug in the charger to continue.</string>
+    <string name="auto_stop_resume">Continue Slideshow</string>
+    <string name="cd_share_photo">Share photo</string>
+    <string name="share_photo_failed">This photo could not be shared</string>
+
     <!-- What's new: update together with WhatsNew.NOTES_VERSION on every release -->
     <string name="whats_new_title">What\'s New in v%1$s</string>
     <string name="whats_new_confirm">Got It</string>
     <string-array name="whats_new_items">
-        <item>Fixed: on some phones, Album Settings stopped responding to taps after swiping up.</item>
-        <item>Back up and restore settings: save your favorites, hidden folders, playlist and settings to one file, then import it on a new phone or after reinstalling. Find it in Album Settings under Other.</item>
-        <item>Adjust brightness to room light: the full-screen viewer and slideshow dim as the room gets darker. Off by default. Turn it on in Album Settings under Photo Frame Mode. Requires a light sensor.</item>
+        <item>Group album by month: adds a heading such as Aug 2025 above each month\'s photos. Off by default. Turn it on in Album Settings under Album Display.</item>
+        <item>Fast scrolling: while scrolling the album, drag the handle on the right to move quickly and see the month and year.</item>
+        <item>Stop timer and low battery stop: the slideshow stops after 30 minutes, 1 hour or 2 hours, or when the device is unplugged and below 20%, then lets the screen turn off. Off by default. Turn them on in Album Settings under Photo Frame Mode.</item>
+        <item>Share photos: while viewing a photo, tap the share button in the bottom right to send it to another app.</item>
+        <item>Button hints: touch and hold a button at the top of the album to see what it does.</item>
     </string-array>
 </resources>

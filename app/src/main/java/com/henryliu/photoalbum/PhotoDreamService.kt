@@ -2,7 +2,9 @@ package com.henryliu.photoalbum
 
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import android.service.dreams.DreamService
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -35,6 +37,8 @@ class PhotoDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwne
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
 
+    private var skipPlayback = false
+
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
 
@@ -51,18 +55,40 @@ class PhotoDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwne
         super.onAttachedToWindow()
         isInteractive = true
         isFullscreen = true
+
+        val prefs = getSharedPreferences("photo_album_prefs", MODE_PRIVATE)
+        skipPlayback = SlideshowAutoStop.shouldSkipDream(
+            prefs, SlideshowAutoStop.screenTimeoutMs(this), System.currentTimeMillis()
+        )
+        // 剛剛才定時停止：不再播放，onDreamingStarted 會立刻結束，讓螢幕關掉
+        if (skipPlayback) {
+            isScreenBright = false
+            setContentView(View(this).apply { setBackgroundColor(android.graphics.Color.BLACK) })
+            return
+        }
         isScreenBright = true
 
         val composeView = ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@PhotoDreamService)
             setViewTreeSavedStateRegistryOwner(this@PhotoDreamService)
             setContent {
-                DreamSlideshowContent(onExitDream = { finish() })
+                DreamSlideshowContent(onExitDream = { finish() }, onAutoStop = { finishAndSleep() })
             }
         }
         setContentView(composeView)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+    }
+
+    override fun onDreamingStarted() {
+        super.onDreamingStarted()
+        if (skipPlayback) finishAndSleep()
+    }
+
+    /** 自動停止：先放掉螢幕恆亮再結束，系統沒有其他理由保持亮著時就會關閉螢幕。 */
+    private fun finishAndSleep() {
+        isScreenBright = false
+        finish()
     }
 
     override fun onDetachedFromWindow() {
@@ -78,7 +104,7 @@ class PhotoDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwne
 }
 
 @Composable
-private fun DreamSlideshowContent(onExitDream: () -> Unit) {
+internal fun DreamSlideshowContent(onExitDream: () -> Unit, onAutoStop: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("photo_album_prefs", Context.MODE_PRIVATE) }
 
@@ -117,6 +143,18 @@ private fun DreamSlideshowContent(onExitDream: () -> Unit) {
     val season = remember(today) { Season.on(today) }
 
     val ambientBrightnessEnabled = remember { prefs.getBoolean(AmbientBrightness.PREF_KEY, false) }
+
+    val startedAt = remember { SystemClock.elapsedRealtime() }
+    SlideshowAutoStopEffect(
+        startedAt = startedAt,
+        timerMinutes = remember { prefs.getInt(SlideshowAutoStop.KEY_TIMER_MINUTES, 0) },
+        stopOnLowBattery = remember { prefs.getBoolean(SlideshowAutoStop.KEY_LOW_BATTERY, false) },
+        battery = rememberBatteryStatus(),
+        onStop = { reason ->
+            if (reason == AutoStopReason.TIMER) SlideshowAutoStop.markTimerStopped(prefs)
+            onAutoStop()
+        }
+    )
 
     val isNightSleepActive = rememberIsNightSleepActive(
         enabled = nightSleepEnabled,

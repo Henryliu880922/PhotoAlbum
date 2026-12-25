@@ -53,6 +53,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.unit.dp
@@ -71,43 +73,45 @@ import java.util.Date
 import java.util.Locale
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * @param isCharging 正在充電或已充飽
+ * @param isPlugged 有接電源；充電太慢或系統限制充電上限時，可能有插電但沒有在充電
+ */
+data class BatteryStatus(val level: Int = 100, val isCharging: Boolean = false, val isPlugged: Boolean = false) {
+
+    /** 依系統的電量廣播更新；廣播裡沒有電量時沿用原本的值。 */
+    fun updatedBy(intent: Intent): BatteryStatus {
+        val rawLevel = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        return BatteryStatus(
+            level = if (rawLevel >= 0 && scale > 0) (rawLevel * 100) / scale else level,
+            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+                status == BatteryManager.BATTERY_STATUS_FULL,
+            isPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        )
+    }
+}
+
 @Composable
-fun rememberBatteryStatus(): Pair<Int, Boolean> {
+fun rememberBatteryStatus(): BatteryStatus {
     val context = LocalContext.current
-    var batteryLevel by remember { mutableIntStateOf(100) }
-    var isCharging by remember { mutableStateOf(false) }
+    var battery by remember { mutableStateOf(BatteryStatus()) }
 
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 intent ?: return
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-                if (level >= 0 && scale > 0) {
-                    batteryLevel = (level * 100) / scale
-                }
-                val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-                isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                        status == BatteryManager.BATTERY_STATUS_FULL
+                battery = battery.updatedBy(intent)
             }
         }
-        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
-        val stickyIntent = context.registerReceiver(receiver, filter)
-        if (stickyIntent != null) {
-            val level = stickyIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-            val scale = stickyIntent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-            if (level >= 0 && scale > 0) {
-                batteryLevel = (level * 100) / scale
-            }
-            val status = stickyIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-                    status == BatteryManager.BATTERY_STATUS_FULL
-        }
+        val stickyIntent = context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        if (stickyIntent != null) battery = battery.updatedBy(stickyIntent)
         onDispose {
             context.unregisterReceiver(receiver)
         }
     }
-    return batteryLevel to isCharging
+    return battery
 }
 
 @Composable
@@ -196,7 +200,10 @@ fun SlideshowViewer(
     transition: SlideTransition = SlideTransition.FADE,
     festivalEffect: FestivalEffect? = null,
     effectIntensity: EffectIntensity = EffectIntensity.MEDIUM,
-    ambientBrightnessEnabled: Boolean = false
+    ambientBrightnessEnabled: Boolean = false,
+    onShare: ((Uri) -> Unit)? = null,
+    autoStopReason: AutoStopReason? = null,
+    onResumeSlideshow: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val albumVisuals = LocalAlbumVisuals.current
@@ -264,7 +271,8 @@ fun SlideshowViewer(
         }
     }
 
-    val (batteryLevel, isCharging) = rememberBatteryStatus()
+    val battery = rememberBatteryStatus()
+    val (batteryLevel, isCharging) = battery
     val currentDateTime = rememberCurrentDateTimeString()
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var userScale by remember(currentIndex) { mutableFloatStateOf(1f) }
@@ -609,7 +617,8 @@ fun SlideshowViewer(
                             .align(Alignment.BottomStart)
                             .navigationBarsPadding()
                             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                            .padding(start = 16.dp, end = 16.dp, bottom = 66.dp)
+                            // 右側有分享按鈕時讓出位置，長檔名才不會被按鈕蓋住
+                            .padding(start = 16.dp, end = if (onShare != null) 80.dp else 16.dp, bottom = 66.dp)
                             .widthIn(max = 360.dp)
                     ) {
                         Column(
@@ -659,6 +668,36 @@ fun SlideshowViewer(
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                 )
                             }
+                        }
+                    }
+                }
+
+                if (autoStopReason != null) {
+                    AutoStopNotice(
+                        reason = autoStopReason,
+                        canResume = autoStopReason != AutoStopReason.LOW_BATTERY || !SlideshowAutoStop.isLowBattery(battery),
+                        onResume = onResumeSlideshow,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+
+                if (onShare != null) {
+                    Surface(
+                        color = albumVisuals.overlayBadgeBg,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding()
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            // 疊在最愛按鈕上方
+                            .padding(end = 16.dp, bottom = 80.dp)
+                    ) {
+                        IconButton(onClick = { onShare(currentUri) }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = stringResource(R.string.cd_share_photo),
+                                tint = albumVisuals.overlayBadgeText
+                            )
                         }
                     }
                 }
@@ -766,6 +805,37 @@ fun SlideshowViewer(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** 輪播自動停止後的說明；跟著資訊列一起，點一下畫面就會隱藏。 */
+@Composable
+private fun AutoStopNotice(
+    reason: AutoStopReason,
+    canResume: Boolean,
+    onResume: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val albumVisuals = LocalAlbumVisuals.current
+    Surface(
+        color = albumVisuals.overlayBadgeBg,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.padding(24.dp).widthIn(max = 360.dp)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = stringResource(reason.messageRes),
+                color = albumVisuals.overlayBadgeText,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (canResume) {
+                Button(onClick = onResume) { Text(stringResource(R.string.auto_stop_resume)) }
             }
         }
     }

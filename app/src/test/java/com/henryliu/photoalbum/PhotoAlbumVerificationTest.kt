@@ -60,12 +60,39 @@ class PhotoAlbumVerificationTest {
             "auto_start_on_charge_title",
             "auto_start_on_charge_desc",
             "open_system_screensaver_btn",
-            "system_screensaver_hint"
+            "system_screensaver_hint",
+            "tooltip_favorites_only",
+            "tooltip_show_all",
+            "fast_scroll_month_pattern",
+            "cd_resume_slideshow",
+            "cd_jump_to_play_position",
+            "cd_refresh",
+            "cd_theme_store",
+            "cd_settings",
+            "group_by_month_title",
+            "stop_timer_title",
+            "stop_low_battery_title",
+            "auto_stop_message_timer",
+            "auto_stop_message_low_battery",
+            "cd_share_photo"
         )
         for (key in requiredKeys) {
             assertTrue("Missing $key in zh-rTW strings.xml", zhText.contains("name=\"$key\""))
             assertTrue("Missing $key in default strings.xml", enText.contains("name=\"$key\""))
         }
+    }
+
+    @Test
+    fun manifestRequestsOnlyPhotoPermissions() {
+        val manifestFile = File("src/main/AndroidManifest.xml").let {
+            if (it.exists()) it else File("app/src/main/AndroidManifest.xml")
+        }
+        val permissions = Regex("android\\.permission\\.(\\w+)\"").findAll(
+            manifestFile.readText().substringBefore("<application")
+        ).map { it.groupValues[1] }.toSet()
+        assertEquals(
+            setOf("READ_MEDIA_IMAGES", "READ_MEDIA_VISUAL_USER_SELECTED", "READ_EXTERNAL_STORAGE"), permissions
+        )
     }
 
     @Test

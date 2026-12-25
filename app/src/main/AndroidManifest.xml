@@ -39,6 +39,17 @@
         </activity>
 
 
+        <!-- 分享照片用：平常不對外開放，只在使用者按分享時授權讀取那一張 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+
         <service
             android:name=".PhotoDreamService"
             android:exported="true"

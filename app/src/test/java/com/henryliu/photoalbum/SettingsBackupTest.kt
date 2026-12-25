@@ -38,6 +38,9 @@ class SettingsBackupTest {
             putStringSet("hidden_folders", setOf("Pictures/Screenshots", "Download"))
             putInt("slideshow_seconds", 30)
             putBoolean(AmbientBrightness.PREF_KEY, true)
+            putBoolean(PREF_GROUP_BY_MONTH, true)
+            putInt(SlideshowAutoStop.KEY_TIMER_MINUTES, 120)
+            putBoolean(SlideshowAutoStop.KEY_LOW_BATTERY, true)
             putInt("theme_mode", 7)
             putString(SlideTransition.PREF_KEY, "zoom")
         }
@@ -58,6 +61,9 @@ class SettingsBackupTest {
         assertEquals(setOf("Pictures/Screenshots", "Download"), prefs.getStringSet("hidden_folders", null))
         assertEquals(30, prefs.getInt("slideshow_seconds", 5))
         assertTrue(prefs.getBoolean(AmbientBrightness.PREF_KEY, false))
+        assertTrue(prefs.getBoolean(PREF_GROUP_BY_MONTH, false))
+        assertEquals(120, prefs.getInt(SlideshowAutoStop.KEY_TIMER_MINUTES, 0))
+        assertTrue(prefs.getBoolean(SlideshowAutoStop.KEY_LOW_BATTERY, false))
         assertEquals(7, prefs.getInt("theme_mode", 0))
         assertEquals("zoom", prefs.getString(SlideTransition.PREF_KEY, null))
         assertEquals("en", prefs.getString("app_language", null))
@@ -83,6 +89,7 @@ class SettingsBackupTest {
     @Test
     fun positionsAndFavoriteUrisAreNotExported() {
         prefs.edit(commit = true) { putInt(ViewerPositionStore.KEY_PLAY_INDEX, 42) }
+        SlideshowAutoStop.markTimerStopped(prefs)
         FavoritesStore.toggle(prefs, "content://a/1")
         assertEquals(setOf("app_language"), SettingsBackup.collectSettings(prefs, "system").keys)
     }
@@ -103,7 +110,7 @@ class SettingsBackupTest {
     fun dropsUnknownWrongTypeAndOutOfRangeValues() {
         val data = parsed(
             """{"format":"photoalbum-backup","schema":1,"settings":{
-              "slideshow_seconds":0,"night_sleep_start_hour":24,"theme_mode":999,"grid_columns_portrait":50,
+              "slideshow_seconds":0,"slideshow_stop_timer_minutes":45,"night_sleep_start_hour":24,"theme_mode":999,"grid_columns_portrait":50,
               "sort_newest_first":"yes","hidden_folders":"DCIM","playlist_custom_start_day":99999999999,
               "app_language":"xx","unknown_key":1,"slideshow_shuffle":true},
               "favorites":[{"folder":"x"},"bad",{"name":"a.jpg"}]}"""

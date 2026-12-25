@@ -17,6 +17,7 @@ import android.os.Environment
 import android.os.FileObserver
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.WindowManager
@@ -32,8 +33,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -70,6 +71,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -277,57 +281,75 @@ private fun SettingsCategoryTopBar(title: String, onBack: () -> Unit) {
     }
 }
 
+/** 首頁上方的圖示按鈕；長按時在按鈕下方顯示 [label] 提示泡泡，放開後自動消失，不觸發點擊。 */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemedTopBarButton(
     visuals: com.henryliu.photoalbum.ui.theme.AlbumThemeVisuals,
+    label: String,
     onClick: () -> Unit,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(visuals.topBarBtnCornerRadius)
-    if (visuals.topBarBtnStyleId == 0) {
-        IconButton(onClick = onClick) {
-            Box(contentAlignment = Alignment.Center, content = content)
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .padding(horizontal = 3.dp)
-                .size(38.dp)
-                .clip(shape)
-                .background(visuals.topBarBtnBg)
-                .border(
-                    width = if (visuals.topBarBtnStyleId == 4) 1.5.dp else 1.2.dp,
-                    color = visuals.topBarBtnBorder,
-                    shape = shape
-                )
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center
-        ) {
-            // 復古底片主題加上上下底片齒孔裝飾點
-            if (visuals.topBarBtnStyleId == 3) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val holeColor = visuals.topBarBtnBorder.copy(alpha = 0.65f)
-                    val r = 1.3.dp.toPx()
-                    listOf(0.28f, 0.5f, 0.72f).forEach { rx ->
-                        drawCircle(holeColor, r, Offset(size.width * rx, 3.2.dp.toPx()))
-                        drawCircle(holeColor, r, Offset(size.width * rx, size.height - 3.2.dp.toPx()))
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = {
+            PlainTooltip(
+                maxWidth = 280.dp,
+                // 提示會疊在照片上，底色用不透明才看得清楚
+                containerColor = visuals.overlayBadgeBg.copy(alpha = 1f),
+                contentColor = visuals.overlayBadgeText
+            ) {
+                Text(text = label, style = MaterialTheme.typography.labelLarge)
+            }
+        },
+        state = rememberTooltipState()
+    ) {
+        if (visuals.topBarBtnStyleId == 0) {
+            IconButton(onClick = onClick) {
+                Box(contentAlignment = Alignment.Center, content = content)
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 3.dp)
+                    .size(38.dp)
+                    .clip(shape)
+                    .background(visuals.topBarBtnBg)
+                    .border(
+                        width = if (visuals.topBarBtnStyleId == 4) 1.5.dp else 1.2.dp,
+                        color = visuals.topBarBtnBorder,
+                        shape = shape
+                    )
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center
+            ) {
+                // 復古底片主題加上上下底片齒孔裝飾點
+                if (visuals.topBarBtnStyleId == 3) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val holeColor = visuals.topBarBtnBorder.copy(alpha = 0.65f)
+                        val r = 1.3.dp.toPx()
+                        listOf(0.28f, 0.5f, 0.72f).forEach { rx ->
+                            drawCircle(holeColor, r, Offset(size.width * rx, 3.2.dp.toPx()))
+                            drawCircle(holeColor, r, Offset(size.width * rx, size.height - 3.2.dp.toPx()))
+                        }
                     }
                 }
+                // 暖木主題加上內層細木框裝飾線
+                if (visuals.topBarBtnStyleId == 1) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(3.dp)
+                            .border(
+                                width = 0.6.dp,
+                                color = visuals.topBarBtnBorder.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape((visuals.topBarBtnCornerRadius - 2.dp).coerceAtLeast(2.dp))
+                            )
+                    )
+                }
+                content()
             }
-            // 暖木主題加上內層細木框裝飾線
-            if (visuals.topBarBtnStyleId == 1) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(3.dp)
-                        .border(
-                            width = 0.6.dp,
-                            color = visuals.topBarBtnBorder.copy(alpha = 0.45f),
-                            shape = RoundedCornerShape((visuals.topBarBtnCornerRadius - 2.dp).coerceAtLeast(2.dp))
-                        )
-                )
-            }
-            content()
         }
     }
 }
@@ -415,60 +437,7 @@ fun PhotoAlbumApp(
             pendingGridScroll = null
         }
 
-        val gridHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-        val currentOnPinchGridStep by rememberUpdatedState({ step: Int, centroid: Offset ->
-            val nextColumns = applyGridColumnStep(gridColumns, step)
-            if (nextColumns != gridColumns) {
-                val layoutInfo = gridState.layoutInfo
-                val totalItems = layoutInfo.totalItemsCount
-                val visibleItems = layoutInfo.visibleItemsInfo
-                if (totalItems > 0 && visibleItems.isNotEmpty()) {
-                    val topPaddingPx = layoutInfo.beforeContentPadding.toFloat()
-                    // 手指在格線內容區的位置（預覽縮放會移動畫面，先換算回未縮放的版面座標）
-                    val fingerX: Float
-                    val fingerY: Float
-                    if (centroid != Offset.Unspecified) {
-                        val scale = pinchPreviewScale.takeIf { it.isFinite() && it > 0f } ?: 1f
-                        val pivotX = pinchTransformOrigin.pivotFractionX * gridContainerSize.width
-                        val pivotY = pinchTransformOrigin.pivotFractionY * gridContainerSize.height
-                        fingerX = pivotX + (centroid.x - pivotX) / scale
-                        fingerY = pivotY + (centroid.y - pivotY) / scale - topPaddingPx
-                    } else {
-                        fingerX = layoutInfo.viewportSize.width / 2f
-                        fingerY = layoutInfo.viewportSize.height / 2f - topPaddingPx
-                    }
-                    val anchorItem = visibleItems.firstOrNull { item ->
-                        val left = item.offset.x.toFloat()
-                        val top = item.offset.y.toFloat()
-                        fingerX >= left && fingerX <= left + item.size.width &&
-                            fingerY >= top && fingerY <= top + item.size.height
-                    } ?: visibleItems.minByOrNull { item ->
-                        val dx = item.offset.x + item.size.width / 2f - fingerX
-                        val dy = item.offset.y + item.size.height / 2f - fingerY
-                        dx * dx + dy * dy
-                    }
-                    if (anchorItem != null && anchorItem.size.height > 0) {
-                        pendingGridScroll = computeAnchoredGridScroll(
-                            anchorItemIndex = anchorItem.index,
-                            anchorFractionY = (fingerY - anchorItem.offset.y) / anchorItem.size.height,
-                            fingerYInContentPx = fingerY,
-                            availableWidthPx = gridAvailableWidthPx(
-                                cellSizePx = anchorItem.size.width.toFloat(),
-                                columns = gridColumns,
-                                spacingPx = gridSpacingPx
-                            ),
-                            spacingPx = gridSpacingPx,
-                            nextColumns = nextColumns,
-                            totalItems = totalItems
-                        )
-                    }
-                }
-                gridColumns = nextColumns
-                prefs.edit { putInt(gridColumnsPrefKey, nextColumns) }
-                gridHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                gridBadgeTrigger++
-            }
-        })
+        var groupByMonth by remember { mutableStateOf(prefs.getBoolean(PREF_GROUP_BY_MONTH, false)) }
         var sortNewestFirst by remember { mutableStateOf(prefs.getBoolean("sort_newest_first", true)) }
         var selectedFolders by remember {
             mutableStateOf(
@@ -510,6 +479,8 @@ fun PhotoAlbumApp(
             mutableStateOf(SlideTransition.fromKey(prefs.getString(SlideTransition.PREF_KEY, null)))
         }
         var autoStartOnCharge by remember { mutableStateOf(prefs.getBoolean("auto_start_on_charge", false)) }
+        var stopTimerMinutes by remember { mutableIntStateOf(prefs.getInt(SlideshowAutoStop.KEY_TIMER_MINUTES, 0)) }
+        var stopOnLowBattery by remember { mutableStateOf(prefs.getBoolean(SlideshowAutoStop.KEY_LOW_BATTERY, false)) }
         var ambientBrightnessEnabled by remember {
             mutableStateOf(prefs.getBoolean(AmbientBrightness.PREF_KEY, false))
         }
@@ -579,6 +550,117 @@ fun PhotoAlbumApp(
             val displayedPhotoUris = remember(photoUris, favoriteUris, showFavoritesOnly) {
                 if (showFavoritesOnly) photoUris.filter { it.toString() in favoriteUris } else photoUris
             }
+            // 快速捲軸與月份分組的年月：用格線實際排序的時間，年月才會照順序變化；和 photoUris 一起更新
+            var photoSortDates by remember { mutableStateOf(emptyMap<String, Long>()) }
+            val photoMonthPattern = stringResource(R.string.fast_scroll_month_pattern)
+            val photoMonthFormatter = remember(photoMonthPattern) { PhotoMonthFormatter(photoMonthPattern) }
+            fun albumGridFor(grouped: Boolean): AlbumGridLayout =
+                if (grouped) {
+                    groupPhotosByMonth(displayedPhotoUris.size, photoMonthFormatter) { index ->
+                        photoSortDates[displayedPhotoUris[index].toString()]
+                    }
+                } else {
+                    AlbumGridLayout(displayedPhotoUris.size)
+                }
+            val albumGrid = remember(displayedPhotoUris, photoSortDates, photoMonthFormatter, groupByMonth) {
+                albumGridFor(groupByMonth)
+            }
+            // 標題高度固定並跟著系統字體放大，捲動位置才算得準
+            val monthHeaderStyle = MaterialTheme.typography.titleMedium
+            val monthHeaderHeight: Dp
+            val monthHeaderPx: Int
+            with(androidx.compose.ui.platform.LocalDensity.current) {
+                monthHeaderHeight = monthHeaderStyle.lineHeight.toDp() + 20.dp
+                monthHeaderPx = monthHeaderHeight.roundToPx()
+            }
+
+            val gridHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            val currentOnPinchGridStep by rememberUpdatedState({ step: Int, centroid: Offset ->
+                val nextColumns = applyGridColumnStep(gridColumns, step)
+                if (nextColumns != gridColumns) {
+                    val layoutInfo = gridState.layoutInfo
+                    val totalItems = albumGrid.photoCount
+                    // 只拿照片當基準，月份標題不算
+                    val visibleItems = layoutInfo.visibleItemsInfo.filter { albumGrid.photoIndexOfItem(it.index) != null }
+                    if (totalItems > 0 && visibleItems.isNotEmpty()) {
+                        val topPaddingPx = layoutInfo.beforeContentPadding.toFloat()
+                        // 手指在格線內容區的位置（預覽縮放會移動畫面，先換算回未縮放的版面座標）
+                        val fingerX: Float
+                        val fingerY: Float
+                        if (centroid != Offset.Unspecified) {
+                            val scale = pinchPreviewScale.takeIf { it.isFinite() && it > 0f } ?: 1f
+                            val pivotX = pinchTransformOrigin.pivotFractionX * gridContainerSize.width
+                            val pivotY = pinchTransformOrigin.pivotFractionY * gridContainerSize.height
+                            fingerX = pivotX + (centroid.x - pivotX) / scale
+                            fingerY = pivotY + (centroid.y - pivotY) / scale - topPaddingPx
+                        } else {
+                            fingerX = layoutInfo.viewportSize.width / 2f
+                            fingerY = layoutInfo.viewportSize.height / 2f - topPaddingPx
+                        }
+                        val anchorItem = visibleItems.firstOrNull { item ->
+                            val left = item.offset.x.toFloat()
+                            val top = item.offset.y.toFloat()
+                            fingerX >= left && fingerX <= left + item.size.width &&
+                                fingerY >= top && fingerY <= top + item.size.height
+                        } ?: visibleItems.minByOrNull { item ->
+                            val dx = item.offset.x + item.size.width / 2f - fingerX
+                            val dy = item.offset.y + item.size.height / 2f - fingerY
+                            dx * dx + dy * dy
+                        }
+                        val anchorPhoto = anchorItem?.let { albumGrid.photoIndexOfItem(it.index) }
+                        if (anchorItem != null && anchorPhoto != null && anchorItem.size.height > 0) {
+                            // 手指在標題或空白處時，改以最近那張照片的邊緣為準，照片才會留在原位
+                            val anchorY = fingerY.coerceIn(
+                                anchorItem.offset.y.toFloat(), (anchorItem.offset.y + anchorItem.size.height).toFloat()
+                            )
+                            pendingGridScroll = computeAnchoredGridScroll(
+                                anchorItemIndex = anchorPhoto,
+                                anchorFractionY = (anchorY - anchorItem.offset.y) / anchorItem.size.height,
+                                fingerYInContentPx = anchorY,
+                                availableWidthPx = gridAvailableWidthPx(
+                                    cellSizePx = anchorItem.size.width.toFloat(),
+                                    columns = gridColumns,
+                                    spacingPx = gridSpacingPx
+                                ),
+                                spacingPx = gridSpacingPx,
+                                nextColumns = nextColumns,
+                                totalItems = totalItems,
+                                sections = albumGrid.sections,
+                                headerPx = monthHeaderPx.toFloat()
+                            )
+                        }
+                    }
+                    gridColumns = nextColumns
+                    prefs.edit { putInt(gridColumnsPrefKey, nextColumns) }
+                    gridHaptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    gridBadgeTrigger++
+                }
+            })
+
+            /** 開關月份分組；標題會增減格線內容，所以讓目前最上面那張照片留在原位。 */
+            fun updateGroupByMonth(enabled: Boolean) {
+                val top = gridState.layoutInfo.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                    albumGrid.photoIndexOfItem(item.index)?.let { item to it }
+                }
+                pendingGridScroll = if (top == null || !gridState.canScrollBackward) {
+                    GridScrollTarget(0, 0)
+                } else {
+                    val (item, photoIndex) = top
+                    computeAnchoredGridScroll(
+                        anchorItemIndex = photoIndex,
+                        anchorFractionY = 0f,
+                        fingerYInContentPx = item.offset.y.toFloat(),
+                        availableWidthPx = gridAvailableWidthPx(item.size.width.toFloat(), gridColumns, gridSpacingPx),
+                        spacingPx = gridSpacingPx,
+                        nextColumns = gridColumns,
+                        totalItems = displayedPhotoUris.size,
+                        sections = albumGridFor(enabled).sections,
+                        headerPx = monthHeaderPx.toFloat()
+                    )
+                }
+                groupByMonth = enabled
+                saveBoolean(PREF_GROUP_BY_MONTH, enabled)
+            }
             var folderList by remember { mutableStateOf<List<String>>(emptyList()) }
             var showSettings by remember { mutableStateOf(false) }
             var showThemeStore by remember { mutableStateOf(false) }
@@ -586,6 +668,12 @@ fun PhotoAlbumApp(
             var viewerIndex by rememberSaveable { mutableStateOf<Int?>(null) }
             var isSlideshowRunning by rememberSaveable { mutableStateOf(false) }
             var showViewerOverlay by rememberSaveable { mutableStateOf(true) }
+            // 輪播中放大照片會先暫停，縮回原大小再繼續
+            var wasRunningBeforeZoom by remember { mutableStateOf(false) }
+            // 這次輪播開始的時刻，定時停止從這裡算起；放大暫停時仍繼續計時，沒有在輪播時為 null
+            var slideshowStartedAt by rememberSaveable { mutableStateOf<Long?>(null) }
+            // 自動停止後照片留在畫面上，但不再保持螢幕恆亮；離開檢視或繼續播放時清除
+            var autoStopReason by rememberSaveable { mutableStateOf<AutoStopReason?>(null) }
 
             // 輪播播放清單：按播放鍵／充電自動輪播時改播 playlistUris，點縮圖檢視仍用相簿畫面清單
             var playlistConfig by remember { mutableStateOf(SlideshowPlaylistStore.load(prefs)) }
@@ -641,6 +729,15 @@ fun PhotoAlbumApp(
                 }
             }
 
+            /** 進入播放狀態，並重新計算定時停止。 */
+            fun runSlideshow() {
+                isSlideshowRunning = true
+                showViewerOverlay = true
+                slideshowStartedAt = SystemClock.elapsedRealtime()
+                autoStopReason = null
+                SlideshowAutoStop.clearTimerStopped(prefs)
+            }
+
             /** 開始輪播：播放清單有設定條件時播放清單，否則從相簿畫面上次位置接續。 */
             fun startSlideshow() {
                 if (playlistConfig.isActive) {
@@ -661,8 +758,7 @@ fun PhotoAlbumApp(
                     updateViewerIndex(savedLastIndex.coerceIn(0, displayedPhotoUris.lastIndex))
                 }
                 recentShuffleIndices.clear()
-                isSlideshowRunning = true
-                showViewerOverlay = true
+                runSlideshow()
             }
 
             /** 從相簿畫面指定的照片開始輪播（長按縮圖），記為播放位置。 */
@@ -672,8 +768,7 @@ fun PhotoAlbumApp(
                 viewerIsBrowsing = false
                 updateViewerIndex(index)
                 recentShuffleIndices.clear()
-                isSlideshowRunning = true
-                showViewerOverlay = true
+                runSlideshow()
             }
 
             // 上次播放到的照片在相簿畫面中的位置；沒有播放記錄或該照片不在目前相簿畫面時為 null
@@ -699,17 +794,17 @@ fun PhotoAlbumApp(
                     savedUri = prefs.getString(ViewerPositionStore.KEY_BROWSE_URI, null),
                     savedIndex = savedBrowseIndex
                 ) ?: return@LaunchedEffect
-                pendingGridScroll = GridScrollTarget(target, 0)
+                pendingGridScroll = GridScrollTarget(albumGrid.scrollIndexForPhoto(target, gridColumns), 0)
             }
 
 
             @SuppressLint("SourceLockedOrientationActivity")
-            DisposableEffect(viewerIndex, keepScreenOn) {
+            DisposableEffect(viewerIndex, keepScreenOn, autoStopReason) {
                 val activity = context as? Activity
                 val window = activity?.window
                 if (viewerIndex != null) {
                     activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-                    if (keepScreenOn) {
+                    if (keepScreenOn && autoStopReason == null) {
                         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     } else {
                         window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -724,14 +819,42 @@ fun PhotoAlbumApp(
             }
 
 
-            val (_, isDeviceCharging) = rememberBatteryStatus()
+            val battery = rememberBatteryStatus()
+            val isDeviceCharging = battery.isCharging
             var wasCharging by remember { mutableStateOf(isDeviceCharging) }
             LaunchedEffect(isDeviceCharging, autoStartOnCharge, photoUris.size) {
                 if (autoStartOnCharge && isDeviceCharging && !wasCharging && viewerIndex == null && photoUris.isNotEmpty()) {
                     startSlideshow()
+                } else if (autoStartOnCharge && isDeviceCharging && !wasCharging && autoStopReason == AutoStopReason.LOW_BATTERY) {
+                    // 因為沒電而停在照片畫面，插上電就接著播
+                    runSlideshow()
                 }
                 wasCharging = isDeviceCharging
             }
+
+            LaunchedEffect(viewerIndex == null) {
+                if (viewerIndex == null) {
+                    slideshowStartedAt = null
+                    autoStopReason = null
+                }
+            }
+            SlideshowAutoStopEffect(
+                startedAt = slideshowStartedAt,
+                timerMinutes = stopTimerMinutes,
+                stopOnLowBattery = stopOnLowBattery,
+                battery = battery,
+                onStop = { reason ->
+                    // 離開檢視的同一刻也可能觸發，沒有在輪播就不處理
+                    if (slideshowStartedAt != null && viewerIndex != null) {
+                        slideshowStartedAt = null
+                        isSlideshowRunning = false
+                        wasRunningBeforeZoom = false
+                        autoStopReason = reason
+                        showViewerOverlay = true
+                        if (reason == AutoStopReason.TIMER) SlideshowAutoStop.markTimerStopped(prefs)
+                    }
+                }
+            )
 
             LaunchedEffect(isSlideshowRunning, viewerIndex, slideshowSeconds, viewerPhotoUris.size, isNightSleepActive, slideshowShuffle) {
                 if (isSlideshowRunning && !isNightSleepActive && viewerIndex != null && viewerPhotoUris.isNotEmpty()) {
@@ -854,6 +977,9 @@ fun PhotoAlbumApp(
                     }
 
                     if (finalUris != photoUris) {
+                        // 時間和照片清單同時換上，分組標題才不會先閃一下「日期不明」
+                        val sortDates = withContext(Dispatchers.IO) { MediaRepository.loadSortDates(context, finalUris) }
+                        photoSortDates = sortDates
                         photoUris = finalUris
                     }
 
@@ -1081,6 +1207,9 @@ fun PhotoAlbumApp(
                                 }
                                 ThemedTopBarButton(
                                     visuals = albumVisuals,
+                                    label = stringResource(
+                                        if (showFavoritesOnly) R.string.tooltip_show_all else R.string.tooltip_favorites_only
+                                    ),
                                     onClick = {
                                         showFavoritesOnly = !showFavoritesOnly
                                         viewerIndex = null
@@ -1096,6 +1225,7 @@ fun PhotoAlbumApp(
                                 if (displayedPhotoUris.isNotEmpty() || playlistConfig.isActive) {
                                     ThemedTopBarButton(
                                         visuals = albumVisuals,
+                                        label = stringResource(R.string.cd_resume_slideshow),
                                         onClick = { startSlideshow() }
                                     ) {
                                         Icon(
@@ -1109,7 +1239,12 @@ fun PhotoAlbumApp(
                                 if (playPositionGridIndex != null) {
                                     ThemedTopBarButton(
                                         visuals = albumVisuals,
-                                        onClick = { pendingGridScroll = GridScrollTarget(playPositionGridIndex, 0) }
+                                        label = stringResource(R.string.cd_jump_to_play_position),
+                                        onClick = {
+                                            pendingGridScroll = GridScrollTarget(
+                                                albumGrid.scrollIndexForPhoto(playPositionGridIndex, gridColumns), 0
+                                            )
+                                        }
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.LocationOn,
@@ -1121,6 +1256,7 @@ fun PhotoAlbumApp(
                                 }
                                 ThemedTopBarButton(
                                     visuals = albumVisuals,
+                                    label = stringResource(R.string.cd_refresh),
                                     onClick = {
                                         if (hasPermission) {
                                             refreshMediaLibrary(syncSystemMediaStore = true)
@@ -1138,9 +1274,13 @@ fun PhotoAlbumApp(
                                 }
                                 ThemedTopBarButton(
                                     visuals = albumVisuals,
+                                    label = stringResource(R.string.cd_theme_store),
                                     onClick = { showThemeStore = true }
                                 ) {
-                                    Canvas(modifier = Modifier.size(20.dp)) {
+                                    Canvas(
+                                        modifier = Modifier.size(20.dp),
+                                        contentDescription = stringResource(R.string.cd_theme_store)
+                                    ) {
                                         drawCircle(color = btnIconTint.copy(alpha = 0.22f), radius = size.minDimension / 2f)
                                         drawCircle(color = Color(0xFFFF8A65), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.35f, size.height * 0.36f))
                                         drawCircle(color = Color(0xFF81C784), radius = 2.4.dp.toPx(), center = Offset(size.width * 0.65f, size.height * 0.36f))
@@ -1150,6 +1290,7 @@ fun PhotoAlbumApp(
                                 }
                                 ThemedTopBarButton(
                                     visuals = albumVisuals,
+                                    label = stringResource(R.string.cd_settings),
                                     onClick = { showSettings = true }
                                 ) {
                                     Icon(
@@ -1203,6 +1344,14 @@ fun PhotoAlbumApp(
                                     )
                                 },
                                 label = "GridPinchPreviewScale"
+                            )
+                            val safeSides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+                            val ltr = androidx.compose.ui.unit.LayoutDirection.Ltr
+                            val gridContentPadding = PaddingValues(
+                                start = maxOf(innerPadding.calculateLeftPadding(ltr), safeSides.calculateLeftPadding(ltr)),
+                                end = maxOf(innerPadding.calculateRightPadding(ltr), safeSides.calculateRightPadding(ltr)),
+                                top = innerPadding.calculateTopPadding(),
+                                bottom = innerPadding.calculateBottomPadding()
                             )
                             Box(
                                 modifier = Modifier
@@ -1269,20 +1418,7 @@ fun PhotoAlbumApp(
                                 LazyVerticalGrid(
                                     state = gridState,
                                     columns = GridCells.Fixed(gridColumns),
-                                    contentPadding = PaddingValues(
-            start = maxOf(
-                innerPadding.calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
-                    .calculateLeftPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
-            ),
-            end = maxOf(
-                innerPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
-                    .calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr)
-            ),
-            top = innerPadding.calculateTopPadding(),
-            bottom = innerPadding.calculateBottomPadding()
-        ),
+                                    contentPadding = gridContentPadding,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                     modifier = Modifier
@@ -1293,11 +1429,14 @@ fun PhotoAlbumApp(
                                             transformOrigin = pinchTransformOrigin
                                         }
                                 ) {
-                                    itemsIndexed(displayedPhotoUris,
-                                        key = { _, uri -> uri.toString() }
-                                    ) { index, uri ->
+                                    fun photoItems(photos: IntRange) = items(
+                                        count = photos.last - photos.first + 1,
+                                        key = { displayedPhotoUris[photos.first + it].toString() },
+                                        contentType = { "photo" }
+                                    ) { offset ->
+                                        val index = photos.first + offset
                                         AsyncImage(
-                                            model = uri,
+                                            model = displayedPhotoUris[index],
                                             contentDescription = null,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier
@@ -1319,7 +1458,51 @@ fun PhotoAlbumApp(
                                                 )
                                         )
                                     }
+
+                                    if (albumGrid.sections.isEmpty()) {
+                                        photoItems(displayedPhotoUris.indices)
+                                    }
+                                    albumGrid.sections.forEachIndexed { i, section ->
+                                        item(
+                                            key = section.key,
+                                            span = { GridItemSpan(maxLineSpan) },
+                                            contentType = "month"
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.CenterStart,
+                                                modifier = Modifier
+                                                    .animateItem()
+                                                    .height(monthHeaderHeight)
+                                                    .padding(horizontal = 12.dp)
+                                            ) {
+                                                Text(
+                                                    text = section.label ?: stringResource(R.string.month_unknown),
+                                                    style = monthHeaderStyle,
+                                                    color = MaterialTheme.colorScheme.onBackground,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.semantics { heading() }
+                                                )
+                                            }
+                                        }
+                                        photoItems(albumGrid.photosIn(i))
+                                    }
                                 }
+
+                                GridFastScroller(
+                                    gridState = gridState,
+                                    columns = gridColumns,
+                                    hidden = isPinchingGrid,
+                                    sections = albumGrid.sections,
+                                    headerPx = monthHeaderPx,
+                                    labelAt = { index ->
+                                        photoMonthFormatter.format(
+                                            displayedPhotoUris.getOrNull(index)?.let { photoSortDates[it.toString()] }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(end = gridContentPadding.calculateRightPadding(ltr))
+                                )
 
                                 androidx.compose.animation.AnimatedVisibility(
                                     visible = isPinchingGrid || showGridColumnsBadge,
@@ -1539,6 +1722,13 @@ fun PhotoAlbumApp(
                                         )
                                     }
                                 }
+
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.group_by_month_title),
+                                    description = stringResource(R.string.group_by_month_desc),
+                                    checked = groupByMonth,
+                                    onCheckedChange = { updateGroupByMonth(it) }
+                                )
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1790,6 +1980,19 @@ fun PhotoAlbumApp(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+
+                                SlideshowAutoStopSettings(
+                                    timerMinutes = stopTimerMinutes,
+                                    onTimerMinutesChange = {
+                                        stopTimerMinutes = it
+                                        saveInt(SlideshowAutoStop.KEY_TIMER_MINUTES, it)
+                                    },
+                                    stopOnLowBattery = stopOnLowBattery,
+                                    onStopOnLowBatteryChange = {
+                                        stopOnLowBattery = it
+                                        saveBoolean(SlideshowAutoStop.KEY_LOW_BATTERY, it)
+                                    }
+                                )
 
                                 AmbientBrightnessSetting(
                                     enabled = ambientBrightnessEnabled,
@@ -2112,6 +2315,9 @@ fun PhotoAlbumApp(
                                         showPhotoInfo = true
                                         slideTransition = SlideTransition.FADE
                                         autoStartOnCharge = false
+                                        stopTimerMinutes = 0
+                                        stopOnLowBattery = false
+                                        groupByMonth = false
                                         ambientBrightnessEnabled = false
                                         nightSleepEnabled = false
                                         nightSleepStartHour = 23
@@ -2287,7 +2493,6 @@ fun PhotoAlbumApp(
                 }
 
                 // 全螢幕無縫大圖與輪播檢視層
-                var wasRunningBeforeZoom by remember { mutableStateOf(false) }
                 externalImageUri?.let { extUri ->
                     SlideshowViewer(
                         photoUris = listOf(extUri),
@@ -2333,6 +2538,9 @@ fun PhotoAlbumApp(
                             ),
                             effectIntensity = effectIntensity,
                             ambientBrightnessEnabled = ambientBrightnessEnabled,
+                            onShare = { uri -> PhotoShare.share(context, uri) },
+                            autoStopReason = autoStopReason,
+                            onResumeSlideshow = { runSlideshow() },
                             onZoomStateChanged = { zoomed ->
                                 if (zoomed) {
                                     if (isSlideshowRunning) {

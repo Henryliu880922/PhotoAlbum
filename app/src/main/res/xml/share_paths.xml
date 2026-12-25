@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 分享照片時可以提供給其他 App 的位置，與相簿掃描的資料夾相同 -->
+<paths>
+    <external-path name="pictures" path="Pictures/" />
+    <external-path name="dcim" path="DCIM/" />
+    <external-path name="download" path="Download/" />
+</paths>

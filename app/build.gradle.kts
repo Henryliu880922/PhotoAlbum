@@ -84,6 +84,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
+            // Robolectric 會載入原生函式庫，新版 JDK 需明確允許；只影響單元測試，不影響 App
+            all { it.jvmArgs("--enable-native-access=ALL-UNNAMED") }
         }
     }
 
