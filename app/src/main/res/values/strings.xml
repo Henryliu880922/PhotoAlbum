@@ -242,6 +242,8 @@
     <string name="whats_new_title">What\'s New in v%1$s</string>
     <string name="whats_new_confirm">Got It</string>
     <string-array name="whats_new_items">
+        <item>Privacy policy: open it from About this app, under Other in Album Settings. The page opens in your browser. The app itself still has no internet permission.</item>
+        <item>Clearer text: the user guide now explains how to view a photo and how to start a slideshow, and the photo info setting says when the info appears.</item>
         <item>Fixed taps and long presses sometimes being ignored while viewing a photo.</item>
         <item>Share and favorite buttons now sit side by side at the bottom, covering less of the photo. The layout is adjusted for phones, tablets, and large fonts so nothing overlaps.</item>
         <item>Fixed the share menu opening more than once when you tap Share repeatedly.</item>

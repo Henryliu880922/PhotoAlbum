@@ -242,6 +242,8 @@
     <string name="whats_new_title">v%1$s 更新內容</string>
     <string name="whats_new_confirm">知道了</string>
     <string-array name="whats_new_items">
+        <item>隱私權政策：在相簿設定的「其他」中，從「關於此程式」開啟。網頁會用手機的瀏覽器顯示，App 本身仍然沒有網路權限。</item>
+        <item>說明更清楚：使用說明寫明如何檢視單張照片、如何開始輪播；拍攝資訊的開關也註明什麼時候會顯示。</item>
         <item>修正檢視照片時，點擊或長按有時沒反應的問題。</item>
         <item>分享與最愛按鈕改為並排在畫面最下方，減少遮住照片；手機、平板與大字體都重新調整，不再互相重疊。</item>
         <item>修正連點分享按鈕時，分享選單重複開啟的問題。</item>
