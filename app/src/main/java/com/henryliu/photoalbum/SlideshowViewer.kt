@@ -57,6 +57,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
@@ -405,6 +407,9 @@ fun SlideshowViewer(
                     dragOffsetX = 0f
                     dragOffsetY = 0f
                     var didPinch = false
+                    // 手指點按時難免微微移動；超過系統的滑動門檻才算拖曳，否則點擊與長按會被當成滑動而沒反應
+                    var totalPan = Offset.Zero
+                    var isDragging = false
 
                     do {
                         val event = awaitPointerEvent()
@@ -424,12 +429,16 @@ fun SlideshowViewer(
                             userOffset = newOffset
                             event.changes.forEach { it.consume() }
                         } else if (pressedCount == 1 && panChange != Offset.Zero) {
-                            if (userScale > 1.01f) {
+                            totalPan += panChange
+                            if (!isDragging && totalPan.getDistance() > viewConfiguration.touchSlop) isDragging = true
+                            if (!isDragging) {
+                                // 還在點按範圍內，留給點擊與長按判斷
+                            } else if (userScale > 1.01f) {
                                 userOffset = clampZoomOffset(userOffset + panChange, userScale)
                                 event.changes.forEach { it.consume() }
                             } else if (!didPinch) {
-                                dragOffsetX += panChange.x
-                                dragOffsetY += panChange.y
+                                dragOffsetX = totalPan.x
+                                dragOffsetY = totalPan.y
                                 event.changes.forEach { it.consume() }
                             }
                         }
@@ -596,82 +605,6 @@ fun SlideshowViewer(
                 }
 
 
-                if (shouldShowPhotoDetails && photoMetadata != null) {
-                    val meta = photoMetadata!!
-                    val specLine = listOfNotNull(meta.resolutionText, meta.fileSizeText)
-                        .filter { it.isNotBlank() }
-                        .joinToString("  •  ")
-                    val cameraLine = listOfNotNull(meta.cameraModel, meta.exposureSummary)
-                        .filter { it.isNotBlank() }
-                        .joinToString("  •  ")
-
-                    Surface(
-                        color = albumVisuals.overlayBadgeBg.copy(alpha = 0.88f),
-                        border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) {
-                            BorderStroke(1.dp, albumVisuals.overlayBadgeBorder)
-                        } else {
-                            BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .navigationBarsPadding()
-                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                            // 右側有分享按鈕時讓出位置，長檔名才不會被按鈕蓋住
-                            .padding(start = 16.dp, end = if (onShare != null) 80.dp else 16.dp, bottom = 66.dp)
-                            .widthIn(max = 360.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            meta.fileName?.takeIf { it.isNotBlank() }?.let { name ->
-                                Text(
-                                    text = "📄 $name",
-                                    color = albumVisuals.overlayBadgeText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                            meta.dateTimeFull?.takeIf { it.isNotBlank() }?.let { dt ->
-                                Text(
-                                    text = "🕒 $dt",
-                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
-                                )
-                            }
-                            if (specLine.isNotEmpty()) {
-                                Text(
-                                    text = "📐 $specLine",
-                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
-                                )
-                            }
-                            if (cameraLine.isNotEmpty()) {
-                                Text(
-                                    text = "📷 $cameraLine",
-                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                            meta.folderText?.takeIf { it.isNotBlank() }?.let { folder ->
-                                Text(
-                                    text = "📁 $folder",
-                                    color = albumVisuals.overlayBadgeText.copy(alpha = 0.78f),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-
                 if (autoStopReason != null) {
                     AutoStopNotice(
                         reason = autoStopReason,
@@ -681,75 +614,159 @@ fun SlideshowViewer(
                     )
                 }
 
-                if (onShare != null) {
-                    Surface(
-                        color = albumVisuals.overlayBadgeBg,
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                            // 疊在最愛按鈕上方
-                            .padding(end = 16.dp, bottom = 80.dp)
-                    ) {
-                        IconButton(onClick = { onShare(currentUri) }) {
-                            Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = stringResource(R.string.cd_share_photo),
-                                tint = albumVisuals.overlayBadgeText
-                            )
-                        }
-                    }
-                }
-
-                if (onToggleFavorite != null) {
-                    Surface(
-                        color = albumVisuals.overlayBadgeBg,
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .navigationBarsPadding()
-                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                            .padding(end = 16.dp, bottom = 20.dp)
-                    ) {
-                        IconButton(onClick = onToggleFavorite) {
-                            Icon(
-                                imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                                contentDescription = stringResource(R.string.cd_toggle_favorite),
-                                tint = if (isFavorite) Color(0xFFFF5A79) else albumVisuals.overlayBadgeText
-                            )
-                        }
-                    }
-                }
-                Surface(
-                    color = albumVisuals.overlayBadgeBg,
-                    border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
-                    shape = RoundedCornerShape(16.dp),
+                // 底部資訊區：照片資訊在上，狀態說明與操作按鈕同一列，按鈕才不會往上疊到照片
+                BoxWithConstraints(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
                         .navigationBarsPadding()
                         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                        .padding(bottom = 24.dp)
                 ) {
-                    val statusText = if (isSlideshowRunning) {
-                        stringResource(
-                            R.string.viewer_status_running_format,
-                            currentIndex + 1,
-                            photoUris.size
-                        )
-                    } else {
-                        stringResource(
-                            R.string.viewer_status_paused_format,
-                            currentIndex + 1,
-                            photoUris.size
-                        )
+                    val isWide = ViewerBottomBar.isWide(maxWidth)
+                    val sideMargin = if (isWide) 24.dp else 16.dp
+                    val actionCount = listOfNotNull(onShare, onToggleFavorite).size
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = sideMargin, end = sideMargin, bottom = if (actionCount > 0) 20.dp else 24.dp)
+                    ) {
+                        if (shouldShowPhotoDetails && photoMetadata != null) {
+                            val meta = photoMetadata!!
+                            val specLine = listOfNotNull(meta.resolutionText, meta.fileSizeText)
+                                .filter { it.isNotBlank() }
+                                .joinToString("  •  ")
+                            val cameraLine = listOfNotNull(meta.cameraModel, meta.exposureSummary)
+                                .filter { it.isNotBlank() }
+                                .joinToString("  •  ")
+
+                            Surface(
+                                color = albumVisuals.overlayBadgeBg.copy(alpha = 0.88f),
+                                border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) {
+                                    BorderStroke(1.dp, albumVisuals.overlayBadgeBorder)
+                                } else {
+                                    BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .align(Alignment.Start)
+                                    .widthIn(max = 360.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    meta.fileName?.takeIf { it.isNotBlank() }?.let { name ->
+                                        Text(
+                                            text = "📄 $name",
+                                            color = albumVisuals.overlayBadgeText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    meta.dateTimeFull?.takeIf { it.isNotBlank() }?.let { dt ->
+                                        Text(
+                                            text = "🕒 $dt",
+                                            color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    if (specLine.isNotEmpty()) {
+                                        Text(
+                                            text = "📐 $specLine",
+                                            color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    if (cameraLine.isNotEmpty()) {
+                                        Text(
+                                            text = "📷 $cameraLine",
+                                            color = albumVisuals.overlayBadgeText.copy(alpha = 0.9f),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    meta.folderText?.takeIf { it.isNotBlank() }?.let { folder ->
+                                        Text(
+                                            text = "📁 $folder",
+                                            color = albumVisuals.overlayBadgeText.copy(alpha = 0.78f),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            // 平板與橫放時左側留出和按鈕一樣的寬度，狀態說明才會在畫面正中央
+                            if (isWide && actionCount > 0) {
+                                Spacer(modifier = Modifier.width(ViewerBottomBar.actionsWidth(actionCount)))
+                            }
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    color = albumVisuals.overlayBadgeBg,
+                                    border = if (albumVisuals.overlayBadgeBorder != Color.Transparent) BorderStroke(1.dp, albumVisuals.overlayBadgeBorder) else null,
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
+                                    Text(
+                                        text = ViewerBottomBar.keepWordsTogether(
+                                            stringResource(
+                                                if (isSlideshowRunning) R.string.viewer_status_running_format else R.string.viewer_status_paused_format,
+                                                currentIndex + 1,
+                                                photoUris.size
+                                            )
+                                        ),
+                                        color = albumVisuals.overlayBadgeText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                            if (actionCount > 0) {
+                                Surface(
+                                    color = albumVisuals.overlayBadgeBg,
+                                    shape = RoundedCornerShape(24.dp)
+                                ) {
+                                    Row {
+                                        if (onShare != null) {
+                                            IconButton(
+                                                onClick = { onShare(currentUri) },
+                                                modifier = Modifier.size(ViewerBottomBar.ButtonSize)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Share,
+                                                    contentDescription = stringResource(R.string.cd_share_photo),
+                                                    tint = albumVisuals.overlayBadgeText
+                                                )
+                                            }
+                                        }
+                                        if (onToggleFavorite != null) {
+                                            IconButton(
+                                                onClick = onToggleFavorite,
+                                                modifier = Modifier.size(ViewerBottomBar.ButtonSize)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                                    contentDescription = stringResource(R.string.cd_toggle_favorite),
+                                                    tint = if (isFavorite) Color(0xFFFF5A79) else albumVisuals.overlayBadgeText
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Text(
-                        text = statusText,
-                        color = albumVisuals.overlayBadgeText,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
                 }
             }
         }
@@ -808,6 +825,20 @@ fun SlideshowViewer(
             }
         }
     }
+}
+
+/** 檢視照片時底部那一列的尺寸：直放手機把空間留給說明文字，平板與橫放則讓說明置中。 */
+internal object ViewerBottomBar {
+    val ButtonSize = 48.dp
+    private val WideMinWidth = 600.dp
+
+    fun isWide(width: Dp): Boolean = width >= WideMinWidth
+
+    fun actionsWidth(count: Int): Dp = ButtonSize * count
+
+    /** 大字體時說明會折成兩行；中文字之間加上不可斷行的零寬字元，只在空白處折行，不會拆開「長按返回」。 */
+    fun keepWordsTogether(text: String): String =
+        text.replace(Regex("(?<=\\p{IsHan})(?=\\p{IsHan})"), "\u2060")
 }
 
 /** 輪播自動停止後的說明；跟著資訊列一起，點一下畫面就會隱藏。 */

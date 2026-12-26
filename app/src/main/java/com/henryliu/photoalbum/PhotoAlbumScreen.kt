@@ -2538,7 +2538,12 @@ fun PhotoAlbumApp(
                             ),
                             effectIntensity = effectIntensity,
                             ambientBrightnessEnabled = ambientBrightnessEnabled,
-                            onShare = { uri -> PhotoShare.share(context, uri) },
+                            onShare = { uri ->
+                                // 分享選單正在蓋上來時畫面仍收得到點擊，已經不在最前面就不再開
+                                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                                    PhotoShare.share(context, uri)
+                                }
+                            },
                             autoStopReason = autoStopReason,
                             onResumeSlideshow = { runSlideshow() },
                             onZoomStateChanged = { zoomed ->

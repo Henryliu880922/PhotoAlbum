@@ -19,7 +19,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -36,6 +38,7 @@ class PhotoShareTest {
     fun clearFileProviderCache() {
         val cache = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
         (cache.get(null) as MutableMap<*, *>).clear()
+        PhotoShare.lastOpenedAt = null
     }
 
     @After
@@ -75,5 +78,19 @@ class PhotoShareTest {
         val chooser = shadowOf(activity).nextStartedActivity
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         assertNotNull(IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java))
+    }
+
+    @Test
+    fun repeatedTapsOpenOnlyOneChooser() {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val uri = Uri.fromFile(createPhoto())
+        repeat(3) { PhotoShare.share(activity, uri) }
+        assertNotNull(shadowOf(activity).nextStartedActivity)
+        assertNull(shadowOf(activity).nextStartedActivity)
+
+        // 關掉選單後可以再分享一次
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(2))
+        PhotoShare.share(activity, uri)
+        assertNotNull(shadowOf(activity).nextStartedActivity)
     }
 }

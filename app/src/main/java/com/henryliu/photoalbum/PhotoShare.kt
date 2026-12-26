@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -42,7 +43,17 @@ object PhotoShare {
         }
     }
 
+    private const val REOPEN_GUARD_MS = 1_000L
+    internal var lastOpenedAt: Long? = null
+
+    /** 分享選單要半秒以上才會出現，這段時間再按一次不能又開一層，否則要關好幾次才回得來。 */
+    internal fun canOpen(lastOpenedAt: Long?, now: Long): Boolean =
+        lastOpenedAt == null || now - lastOpenedAt >= REOPEN_GUARD_MS
+
     fun share(context: Context, uri: Uri) {
+        val now = SystemClock.elapsedRealtime()
+        if (!canOpen(lastOpenedAt, now)) return
+        lastOpenedAt = now
         try {
             val intent = createSendIntent(context, uri)
             if (intent != null) {

@@ -192,3 +192,9 @@ val packagePlayPrebuiltSymbols = tasks.register<PackagePrebuiltNativeSymbolsTask
 tasks.matching { it.name == "extractReleaseNativeDebugMetadata" }.configureEach {
     finalizedBy(packagePlayPrebuiltSymbols)
 }
+
+// Android Studio 的「Generate Signed App Bundle」會多跑這個 task，並讀取上面產生的 native-debug-symbols.zip。
+// 只宣告先後順序，避免 Gradle 因缺少相依宣告而中斷匯出。
+tasks.matching { it.name == "redirectIdeBundleOutputsRelease" }.configureEach {
+    mustRunAfter(packagePlayPrebuiltSymbols)
+}

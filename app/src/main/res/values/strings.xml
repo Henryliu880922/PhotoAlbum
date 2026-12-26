@@ -240,10 +240,8 @@
     <string name="whats_new_title">What\'s New in v%1$s</string>
     <string name="whats_new_confirm">Got It</string>
     <string-array name="whats_new_items">
-        <item>Group album by month: adds a heading such as Aug 2025 above each month\'s photos. Off by default. Turn it on in Album Settings under Album Display.</item>
-        <item>Fast scrolling: while scrolling the album, drag the handle on the right to move quickly and see the month and year.</item>
-        <item>Stop timer and low battery stop: the slideshow stops after 30 minutes, 1 hour or 2 hours, or when the device is unplugged and below 20%, then lets the screen turn off. Off by default. Turn them on in Album Settings under Photo Frame Mode.</item>
-        <item>Share photos: while viewing a photo, tap the share button in the bottom right to send it to another app.</item>
-        <item>Button hints: touch and hold a button at the top of the album to see what it does.</item>
+        <item>Fixed taps and long presses sometimes being ignored while viewing a photo.</item>
+        <item>Share and favorite buttons now sit side by side at the bottom, covering less of the photo. The layout is adjusted for phones, tablets, and large fonts so nothing overlaps.</item>
+        <item>Fixed the share menu opening more than once when you tap Share repeatedly.</item>
     </string-array>
 </resources>
