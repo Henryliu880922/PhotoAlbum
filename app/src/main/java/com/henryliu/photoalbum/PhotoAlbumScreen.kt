@@ -2406,6 +2406,12 @@ fun PhotoAlbumApp(
                                             )
                                         }
                                     }
+                                    OutlinedButton(
+                                        onClick = { PrivacyPolicy.open(context) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(stringResource(R.string.privacy_policy))
+                                    }
                                 }
                             }
 

@@ -121,6 +121,8 @@
     <string name="version_name_format">Version: %1$s</string>
     <string name="build_number_format">Build: %1$d</string>
     <string name="developer_info">Developer: Henry Liu</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="privacy_policy_open_failed">No browser available to open the privacy policy</string>
     <string name="about_features">Seamless slideshow, live clock &amp; battery, and position memory</string>
     <string name="current_version_format">Current version: v%1$s</string>
     <!-- Slideshow Viewer -->
@@ -148,14 +150,14 @@
 
     <!-- First-Time Welcome Guide -->
     <string name="welcome_guide_title">Welcome to PhotoAlbum</string>
-    <string name="welcome_guide_body">Turn your phone or tablet into an offline digital photo frame — zero cloud uploads:\n\n• Tap any photo: Enter full-screen slideshow. Swipe left/right to browse, or long-press to exit.\n• Tap screen during slideshow: Toggle the live clock and battery indicator.\n• Top-right Settings: Filter folders, manage Hidden Folders, adjust slide interval, or switch themes.\n• Night Sleep Schedule: Automatically dims the screen during custom bedtime hours as a bedside clock.</string>
+    <string name="welcome_guide_body">Turn your phone or tablet into an offline digital photo frame — zero cloud uploads:\n\n• Tap any photo: View it full screen. Swipe left/right to browse, or long-press to exit. To start a slideshow, tap the play button or long-press a photo in the album.\n• Tap screen during slideshow: Toggle the live clock and battery indicator.\n• Top-right Settings: Filter folders, manage Hidden Folders, adjust slide interval, or switch themes.\n• Night Sleep Schedule: Automatically dims the screen during custom bedtime hours as a bedside clock.</string>
     <string name="welcome_guide_confirm">Get Started</string>
     <string name="view_welcome_guide_btn">View User Guide</string>
 
 
     <!-- Photo Info & Charging Slideshow -->
-    <string name="show_photo_info_title">Show Photo Capture Info</string>
-    <string name="show_photo_info_desc">Display capture date &amp; camera model in bottom-left corner (local EXIF)</string>
+    <string name="show_photo_info_title">Show Capture Info When Viewing a Photo</string>
+    <string name="show_photo_info_desc">Display capture date &amp; camera model in bottom-left corner; not shown during slideshow (local EXIF)</string>
     <string name="playlist_section_title">Slideshow Playlist</string>
     <string name="playlist_section_desc">The play button, auto-start on charge and the screensaver only play matching photos. Tapping a thumbnail is not affected.</string>
     <string name="playlist_source_label">Photo source</string>

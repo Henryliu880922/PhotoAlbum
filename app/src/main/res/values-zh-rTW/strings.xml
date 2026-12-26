@@ -121,6 +121,8 @@
     <string name="version_name_format">程式版號：%1$s</string>
     <string name="build_number_format">組建號：%1$d</string>
     <string name="developer_info">作者：夜宏</string>
+    <string name="privacy_policy">隱私權政策</string>
+    <string name="privacy_policy_open_failed">找不到可以開啟隱私權政策的瀏覽器</string>
     <string name="about_features">支援無縫輪播、即時時鐘電量與位置記憶</string>
     <string name="current_version_format">目前版本：v%1$s</string>
     <!-- 全螢幕輪播檢視器 -->
@@ -148,14 +150,14 @@
 
     <!-- 首次使用說明 -->
     <string name="welcome_guide_title">歡迎使用《電子相簿》</string>
-    <string name="welcome_guide_body">把閒置手機或平板變成質感數位相框，純本機運作、不上傳任何照片：\n\n• 點擊任意相片：立即進入全螢幕自動輪播，左右滑動可手動切換、長按返回總覽。\n• 輪播時輕點螢幕：可切換顯示或隱藏即時時鐘與電池電量。\n• 右上角「設定」：可指定播放資料夾、設定「隱藏資料夾」、調整切換秒數或更換主題。\n• 夜間定時休眠：設定每日休眠時段後會自動調暗螢幕，適合當作床頭時鐘使用。</string>
+    <string name="welcome_guide_body">把閒置手機或平板變成質感數位相框，純本機運作、不上傳任何照片：\n\n• 點擊任意相片：以全螢幕檢視那一張，左右滑動可切換、長按返回總覽。要自動輪播，請按播放鍵，或在相簿長按相片從那一張開始。\n• 輪播時輕點螢幕：可切換顯示或隱藏即時時鐘與電池電量。\n• 右上角「設定」：可指定播放資料夾、設定「隱藏資料夾」、調整切換秒數或更換主題。\n• 夜間定時休眠：設定每日休眠時段後會自動調暗螢幕，適合當作床頭時鐘使用。</string>
     <string name="welcome_guide_confirm">開始使用</string>
     <string name="view_welcome_guide_btn">查看使用說明</string>
 
 
     <!-- 照片資訊與充電輪播 -->
-    <string name="show_photo_info_title">輪播時顯示照片拍攝資訊</string>
-    <string name="show_photo_info_desc">於畫面左下角顯示照片拍攝日期與相機型號（純本機 EXIF 讀取）</string>
+    <string name="show_photo_info_title">單張檢視時顯示照片拍攝資訊</string>
+    <string name="show_photo_info_desc">於畫面左下角顯示照片拍攝日期與相機型號，輪播時不顯示（純本機 EXIF 讀取）</string>
     <string name="playlist_section_title">輪播播放清單</string>
     <string name="playlist_section_desc">按播放鍵、充電自動輪播與螢幕保護程式只會播放符合條件的照片；點縮圖檢視不受影響</string>
     <string name="playlist_source_label">照片來源</string>
